@@ -16,8 +16,6 @@ namespace Echoes
         private RuinPortal lastRuinPortal;
         private RuinTrackConnection ruinPassage;
         private RuinRouteFrame ruinPassageStart;
-        private bool ruinFarSide;
-        private float ruinPassageLight;
         private Vector3 ruinViewUp=Vector3.up;
         private Stage lastPhase;
         private int lastCloseShot;
@@ -118,9 +116,13 @@ namespace Echoes
             bool framework=ruins && WorldSet.IsRuinFramework(ruinEnding);
             bool detached=framework && WorldSet.IsRuinDetached(journey);
             bool ruinExit=framework && WorldSet.IsRuinExit(ruinEnding);
-            bool previousFarSide=ruinFarSide;
-            ruinFarSide=false;
-            ruinPassageLight=1;
+            if(ruins && journey.Phase==Stage.RuinExplore && lastPhase==Stage.RuinTransfer &&
+                lastRuinPortal?.TargetRoom==journey.RuinRoomId)
+            {
+                // The destination walls, props and camera return to their normal world coordinates together.
+                position-=ruinPassage.DestinationOffset;
+                sight-=ruinPassage.DestinationOffset;
+            }
             Vector3 forestActor=forest ? ForestActor(journey,frame) : Vector3.zero;
             RuinRouteFrame ruinRoute=framework ? RuinEndingActor(journey,detached) : ruins ? RuinActor(journey,frame) : default;
             Vector3 ruinActor=framework ? ruinRoute.Position : ruins ? ruinRoute.Position+Vector3.up*WorldSet.RuinY : Vector3.zero;
@@ -150,8 +152,6 @@ namespace Echoes
                     (ruins && lastRuinRoom!=journey.RuinRoomId && lastPhase!=Stage.RuinTransfer);
                 bool matchCut=closeShot!=0 && closeShot!=lastCloseShot;
                 lastCloseShot=closeShot;
-                if (!cut && ruins && ruinFarSide && !previousFarSide && lastPhase==Stage.RuinTransfer)
-                    CarryRuinPassageCamera();
                 if (cut || stars || ruinExit)
                 {
                     position=wanted; sight=focus;
@@ -285,7 +285,6 @@ namespace Echoes
                     fade *= 1-.93f*OpeningStoryboard.Ease(journey.Phase==Stage.ForestDoor?.89f:.79f,1,journey.Progress);
                 if (ruins && journey.RuinRetryState==RuinRetryPhase.Impact)
                     fade *= 1-.22f*OpeningStoryboard.Window(journey.Age,.41f,.45f,.49f,.65f);
-                fade *= ruinPassageLight;
                 lens.SetVector("_Lens",new Vector4(fade,opening?1:.25f,0,0));
                 Vector2 center = new Vector2(Mathf.Clamp01(screen.x), 1-Mathf.Clamp01(screen.y));
                 float core = ProjectionLighting.CoreRadius(body);
@@ -427,34 +426,19 @@ namespace Echoes
                 lastRuinPortal=portal;
                 ruinPassageStart=WorldSet.RuinPassageStart(journey);
             }
-            float travelled=PassageRouteDistance(journey);
-            float length=ruinPassage.TravelMetres(ruinPassageStart);
-            var passage=ruinPassage.Travel(ruinPassageStart,travelled/length);
+            float travelled=journey.Progress*ruinPassage.TravelMetres(ruinPassageStart);
+            float mouth=ruinPassage.MouthMetres(ruinPassageStart);
+            float arrival=ruinPassage.GalleryMetres(ruinPassageStart);
+            var passage=ruinPassage.Travel(ruinPassageStart,journey.Progress);
+            float handover=RuinTrackConnection.SmoothJoin(Mathf.InverseLerp(0,Mathf.Min(3.5f,mouth),travelled));
+            float widen=RuinTrackConnection.SmoothJoin(Mathf.InverseLerp(arrival-2f,arrival+6.2f,travelled));
+            float side=journey.RuinLane*Mathf.Lerp(.63f,2.45f,widen)*handover;
+            float lift=(frame.altitude-Journey.RuinEntryAltitude)*Mathf.Lerp(.64f,3.30f,widen)*handover;
+            Vector3 livePosition=passage.Point(side,lift);
             var facing=RuinTrack.Frame(journey.RuinRoomId,journey.RuinRoomLength,journey.RuinPassageStartDepth).Forward;
-            return new RuinRouteFrame(passage.Position,
+            return new RuinRouteFrame(livePosition,
                 Vector3.Slerp(facing,passage.Forward,RuinTrackConnection.SmoothJoin(travelled/3.6f)),
                 passage.Right);
-        }
-
-        private float PassageRouteDistance(Journey journey)
-        {
-            float distance=journey.Progress*ruinPassage.GameplayMetres(ruinPassageStart);
-            return ruinPassage.RouteDistance(ruinPassageStart,distance);
-        }
-
-        private void CarryRuinPassageCamera()
-        {
-            ruinPassage.PassageSeamFrames(ruinPassageStart,out var before,out var after);
-            float yaw=Vector3.SignedAngle(Vector3.ProjectOnPlane(before.Forward,Vector3.up),
-                Vector3.ProjectOnPlane(after.Forward,Vector3.up),Vector3.up);
-            Quaternion turn=Quaternion.AngleAxis(yaw,Vector3.up);
-            Vector3 origin=before.Position+Vector3.up*WorldSet.RuinY;
-            Vector3 landing=after.Position+Vector3.up*WorldSet.RuinY;
-            // Shift the existing follow rig across the folded distance with the same local offsets and momentum.
-            position=landing+turn*(position-origin);
-            sight=landing+turn*(sight-origin);
-            velocity=turn*velocity;
-            sightVelocity=turn*sightVelocity;
         }
 
         private void RuinShot(Journey journey,RuinRouteFrame actor,out Vector3 at,out Vector3 focus)
@@ -494,14 +478,10 @@ namespace Echoes
             float length=ruinPassage.TravelMetres(ruinPassageStart);
             float mouth=ruinPassage.MouthMetres(ruinPassageStart);
             float arrival=ruinPassage.GalleryMetres(ruinPassageStart);
-            float metres=PassageRouteDistance(journey);
-            float played=journey.Progress*ruinPassage.GameplayMetres(ruinPassageStart);
-            float seam=ruinPassage.PassageSeam(ruinPassageStart);
-            ruinFarSide=played>=seam;
-            float shade=RuinTrackConnection.SmoothJoin(Mathf.InverseLerp(.35f,1.5f,Mathf.Abs(played-seam)));
-            ruinPassageLight=Mathf.Lerp(.015f,1,shade);
+            float metres=journey.Progress*length;
             float arrivalDepth=ruinPassage.ArrivalRoadDepth(ruinPassageStart,metres);
-            set.SetRuinTransitionDistances(metres,mouth,arrival,arrivalDepth);
+            Vector3 destinationOffset=ruinPassage.DestinationOffset;
+            set.SetRuinTransitionDistances(metres,mouth,arrival,arrivalDepth,destinationOffset);
             float enter=RuinTrackConnection.SmoothJoin(Mathf.InverseLerp(mouth-6f,mouth+1.8f,metres));
             float exit=RuinTrackConnection.SmoothJoin(Mathf.InverseLerp(arrival-8.2f,arrival+3.2f,metres));
             float inside=enter*(1-exit);
@@ -528,11 +508,11 @@ namespace Echoes
             {
                 int destination=journey.RuinEntrance.TargetRoom;
                 float baseY=RuinTrack.Frame(destination,journey.RuinRoomLengthFor(destination),arrivalDepth).Position.y;
-                float altitude=(actor.Position.y-baseY-.54f)/3.30f;
-                RuinGalleryShot(journey,destination,arrivalDepth,0,altitude,null,out Vector3 destinationAt,out Vector3 destinationFocus);
+                float altitude=(actor.Position.y-destinationOffset.y-baseY-.54f)/3.30f;
+                RuinGalleryShot(journey,destination,arrivalDepth,journey.RuinLane,altitude,null,out Vector3 destinationAt,out Vector3 destinationFocus);
                 // Finish both halves of the camera move on the same follow rig before gameplay resumes.
-                at=Vector3.Lerp(at,destinationAt,merge);
-                focus=Vector3.Lerp(focus,destinationFocus,merge);
+                at=Vector3.Lerp(at,destinationAt+destinationOffset,merge);
+                focus=Vector3.Lerp(focus,destinationFocus+destinationOffset,merge);
             }
 
             // Keep the camera's up direction stable even when a shaft is nearly vertical.

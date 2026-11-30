@@ -116,6 +116,7 @@ namespace Echoes
         public RuinPortal RuinApproach { get; private set; }
         public RuinPortal RuinUpperApproach => Phase == Stage.RuinExplore && !RuinWallReady ? FindRuinUpperPreview() : null;
         public RuinPortal RuinEntrance { get; private set; }
+        internal bool CanSteerRuin => InRuins && (Phase == Stage.RuinExplore || IsRuinSequence) && !RuinLootOpen;
         public bool RuinCanChoosePassage => IsRuinEntranceInRange(RuinApproach);
         public bool IsRuinEntranceInRange(RuinPortal portal) => portal != null && Phase == Stage.RuinExplore &&
             !RuinLootOpen && !RuinWallReady && InRuinPortalRange(portal);
@@ -168,6 +169,11 @@ namespace Echoes
 
         private void EnterRuinRoom(int room, bool atThreshold)
         {
+            LoadRuinRoom(room, atThreshold, false);
+        }
+
+        private void LoadRuinRoom(int room, bool atThreshold, bool keepMotion)
+        {
             ClearRuinLoot();
             ruinRoomId = room;
             ArrangeRuinExitRoutes();
@@ -180,15 +186,16 @@ namespace Echoes
                 RuinVisitedCount++;
             }
             Distance = 0;
-            RuinLane = 0;
-            RuinForwardSpeed = 0;
-            ruinAirCruise = false;
-            StopRuinSteering();
+            if (!keepMotion)
+            {
+                RuinLane = RuinForwardSpeed = 0;
+                ruinAirCruise = false;
+                StopRuinSteering();
+                Flight.Reset(atThreshold && room == 0 ? EntryAltitude : RuinEntryAltitude, RuinHeightLimit);
+            }
             RuinSearchTarget = RuinNearbyClue = null;
             RuinApproach = RuinEntrance = null;
             foreach (var item in CurrentRuinRoom.Objects) item.Reveal = 0;
-            float entryHeight = atThreshold && room == 0 ? EntryAltitude : RuinEntryAltitude;
-            Flight.Reset(entryHeight, RuinHeightLimit);
             ruinHint = room == 0 ? "握拳后张手，起跳向前滑翔。发声加速，按住 A / B 横移。" :
                 CurrentRuinRoom.Style == 5 ? "墙后还有空间。沿两侧的微光找一找。" :
                 "张手起跳向前滑翔，发声可加速。可在岔口换层。";
@@ -392,6 +399,11 @@ namespace Echoes
             float lateral = ruinSteeringSpeed * 2.45f;
             float vertical = Flight.Speed * 3.30f;
             ruinPassageSpeed = (float)Math.Sqrt(forward * forward + lateral * lateral + vertical * vertical);
+            // The authored turn already starts from the old lane and altitude. Live input starts
+            // from the passage centreline, then becomes the new room's lane and flight state.
+            RuinLane = 0;
+            ruinAirCruise = false;
+            Flight.Reset(RuinEntryAltitude, RuinHeightLimit);
             if (!portal.Opened)
             {
                 OpenRuinGate(portal);
@@ -405,15 +417,17 @@ namespace Echoes
         private void AdvanceRuinTransfer(float dt)
         {
             float distance = ruinTransferMetrics.Distance;
-            float bank = Clamp(Age / .85f);
-            RuinSteering = RuinPassageStartLateralSpeed / RuinSideSpeed * (1 - bank * bank * (3 - 2 * bank));
-            float sourceVoice = RuinVoiceSpeed * ruinTransferMetrics.SourceScale;
-            float arrivalVoice = RuinVoiceSpeed * ruinTransferMetrics.DestinationScale;
-            float cruise = Math.Max(sourceVoice, Math.Min(10.2f, Math.Max(3.6f, distance * .085f)));
+            UpdateRuinSteering(dt);
+            if (Flight.Height <= .002f && Flight.Speed <= .02f) ruinAirCruise = false;
+            float commanded = RuinVoiceSpeed + (ruinAirCruise ? FlightCruiseSpeed * RuinMoveScale : 0);
+            float sourceCommand = commanded * ruinTransferMetrics.SourceScale;
+            float arrivalCommand = commanded * ruinTransferMetrics.DestinationScale;
+            float driftCruise = Math.Max(2.35f, Math.Min(6.9f, distance * .055f));
+            float cruise = driftCruise + .72f * sourceCommand;
             float brakingDistance = Math.Max(8f, Math.Min(17f, distance * .20f));
             float outside = Clamp(distance * (1 - Progress) / brakingDistance);
             float glide = outside * outside * (3 - 2 * outside);
-            float arrival = Math.Max(1.2f, arrivalVoice);
+            float arrival = Math.Max(1.2f, arrivalCommand);
             float target = arrival + (cruise - arrival) * glide;
             if (ruinTransferMetrics.SpeedLimit != null)
                 target = Math.Min(target, Math.Max(.85f, ruinTransferMetrics.SpeedLimit(Progress)));
@@ -427,7 +441,7 @@ namespace Echoes
 
             float speed = ruinPassageSpeed / ruinTransferMetrics.DestinationScale;
             RememberRuinPortal(RuinEntrance);
-            EnterRuinRoom(RuinEntrance.TargetRoom, false);
+            LoadRuinRoom(RuinEntrance.TargetRoom, false, true);
             RuinForwardSpeed = speed;
             Distance = Math.Max(0, traveled - left) / ruinTransferMetrics.DestinationScale;
             Revision++;

@@ -58,10 +58,9 @@ namespace Echoes
         };
         public int RuinCoins => RuinHearts * RuinHeartCoinRate + RuinBrains * RuinBrainCoinRate +
             RuinPhones * RuinPhoneTokenRate + RuinComputers * RuinComputerTokenRate;
-        public RuinObjectKind? RuinRetainedKind => RuinHearts > 0 ? RuinObjectKind.Heart :
-            RuinBrains > 0 ? RuinObjectKind.Brain : (RuinObjectKind?)null;
-        public int RuinTokenCost => RuinCoins - (RuinRetainedKind.HasValue ? RuinCoinValue(RuinRetainedKind.Value) : 0);
-        public int RuinOfferedTokens => RuinCoins;
+        public int RuinOfferedTokens => RuinPhones * RuinPhoneTokenRate + RuinComputers * RuinComputerTokenRate;
+        public int RuinCoinShortfall => Math.Max(1, RuinHearts * RuinHeartCoinRate + RuinComputers * RuinComputerTokenRate - 1);
+        public int RuinTokenCost => RuinOfferedTokens + RuinCoinShortfall;
         public int RuinTradeQuote => RuinTokenCost;
         public int RuinTradePhones => RuinPhones;
         public int RuinTradeComputers => RuinComputers;
@@ -283,18 +282,17 @@ namespace Echoes
                     Progress = Clamp(Age / RuinArrivalDuration);
                     if (Progress >= 1)
                     {
-                        SetRuinRetryPhase(RuinRetryPhase.Valuation, "我会把每一件藏品换算成金币。先看看你一路带来了什么。");
+                        SetRuinRetryPhase(RuinRetryPhase.Valuation, "我会把你带来的手机和电脑换成金币。看看这些能换多少。");
                         Notify(JourneyCue.RuinValuation);
                     }
                     break;
                 case RuinRetryPhase.Valuation:
                     Progress = Clamp(Age / RuinValuationDuration);
                     if (Age >= RuinValuationFirstLineDuration)
-                        Message = RuinCoins == 0 ? "你没有带来藏品，可以免费离开。" :
-                            $"你有 {RuinCoins} 枚金币。离开需要 {RuinTokenCost} 枚金币。";
+                        Message = $"设备值 {RuinOfferedTokens} 枚金币。出口要 {RuinTokenCost} 枚，你还差 {RuinCoinShortfall} 枚。";
                     if (Progress >= 1)
                     {
-                        SetRuinRetryPhase(RuinRetryPhase.Bargain, "我可以放你过去。你愿意把自己的心脏和大脑也交给我吗？");
+                        SetRuinRetryPhase(RuinRetryPhase.Bargain, "你愿意交出自己的心脏和大脑吗？我会补齐差额，让你通过。");
                         Notify(JourneyCue.RuinOffer);
                     }
                     break;
@@ -345,9 +343,10 @@ namespace Echoes
             Progress = Clamp(Age / RuinExitDuration);
             if (retryPhase == RuinRetryPhase.Declined)
                 Message = Age < 2.15f ? "你的大脑和我比不过是玩具" :
-                    Age < 4.12f ? "你的心脏终有停跳的那一天" : Age < 6f ? "何必如此执着呢" : "";
+                    Age < 4.12f ? "你的心脏终有停跳的那一天" : Age < 6f ? "何必如此执着呢" :
+                    Age < 8.35f ? "我会打开出口。带着它们离开吧。" : "";
             else if (Age >= 2.55f)
-                Message = Age < 5.2f ? "金币已付清。出口开放。" : "";
+                Message = Age < 5.2f ? "差额由交易补齐。出口开放。" : "";
 
             if (Age + .0001f < RuinExitDuration) return;
             RuinResult = RuinPath.Explored;

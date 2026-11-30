@@ -213,7 +213,8 @@ FlyRuin $game 204 .6 0
 Assert ($game.RuinRetryState -eq 'Impact' -and $game.RuinRetryWallDepth -eq 204) 'The final wall catches the player at its terminal end.'
 $debugWall = [Echoes.Journey]::new(29)
 $debugWall.JumpToRuinWallDebugPoint()
-Assert ($debugWall.RuinCoins -eq 18 -and $debugWall.RuinTokenCost -eq 15) 'An empty debug run previews a meaningful quote with example items.'
+Assert ($debugWall.RuinCoins -eq 18 -and $debugWall.RuinOfferedTokens -eq 11 -and
+    $debugWall.RuinCoinShortfall -eq 8 -and $debugWall.RuinTokenCost -eq 19) 'The debug run shows device credit, the heart-plus-computer shortfall, and their sum.'
 Assert ($debugWall.RuinRetryState -eq 'Impact' -and $debugWall.Age -eq 0 -and $debugWall.RuinRetryWallDepth -eq 204) 'The debug point starts the actual final-tunnel collision.'
 Step $debugWall .46 0
 Assert ($debugWall.Cue -eq 'RuinWall') 'The debug point plays the same wall impact cue.'
@@ -257,15 +258,17 @@ Assert ($game.RuinRetryState -eq 'Arrival') 'Only after the survey does the brok
 Step $game ([Echoes.Journey]::RuinArrivalDuration - $game.Age + [Echoes.Journey]::RuinValuationFirstLineDuration - .4) 0
 Assert ($game.RuinRetryState -eq 'Valuation' -and $game.Message.StartsWith('我会把')) 'The broker holds the first line for the full spoken introduction.'
 Step $game ([Echoes.Journey]::RuinValuationDuration - $game.Age + .2) 0
-$retainedCoins = if ($null -eq $game.RuinRetainedKind) { 0 } else { [Echoes.Journey]::RuinCoinValue($game.RuinRetainedKind) }
-Assert ($game.RuinRetryState -eq 'Bargain' -and $game.RuinTokenCost -eq $game.RuinCoins - $retainedCoins) 'The exact toll reserves at most one organic artifact.'
+$devices = 5 * $game.RuinPhones + 6 * $game.RuinComputers
+$shortfall = [Math]::Max(1, 3 * $game.RuinHearts + 6 * $game.RuinComputers - 1)
+Assert ($game.RuinRetryState -eq 'Bargain' -and $game.RuinOfferedTokens -eq $devices -and
+    $game.RuinCoinShortfall -eq $shortfall -and $game.RuinTokenCost -eq $devices + $shortfall) 'Phones and computers are always short of the toll under the exact dynamic formula.'
 Assert ($game.Touch(0) -and $game.RuinRetryState -eq 'Accepted' -and $game.RuinTradeCommitted -and !$game.Touch(1)) 'Consent commits once and starts the extraction scene.'
 $acceptedSave = $game.Checkpoint
 $acceptedReload = [Echoes.Journey]::new(92)
 Assert ($acceptedReload.Restore($acceptedSave) -and $acceptedReload.RuinRetryState -eq 'Accepted' -and
     !$acceptedReload.Touch(0)) 'Loading an accepted trade resumes the exit without requesting consent again.'
 Step $game 2.72 0
-Assert ($game.RuinRevealedTokens -eq $game.RuinTokenCost -and $game.RuinRetryState -eq 'Accepted') 'Replacing the organs with device tokens settles the gap.'
+Assert ($game.RuinRevealedTokens -eq $game.RuinTokenCost -and $game.RuinRetryState -eq 'Accepted') 'The personal trade makes up the full quoted shortfall.'
 Step $game 6.96 0
 Assert ($game.RuinRetryState -eq 'Accepted') 'The accepted cinematic remains active for ten seconds.'
 Step $game .42 0
@@ -910,6 +913,32 @@ Assert ($ending.Distance -eq [Echoes.Journey]::StarFinaleDistance -and
     $ending.StarFinaleAge -eq [Echoes.Journey]::StarFinaleDuration) 'The keepsake holds on screen until the player starts again.'
 $ending.Retry()
 Assert (!$ending.StarFinaleActive -and $ending.Distance -eq 0 -and $ending.Touch(1)) 'Retry opens a fresh Star Sea canvas.'
+
+$steeredPassage = [Echoes.Journey]::new(92)
+$steeredPassage.SelectChapter(1)
+$passageMouth = $steeredPassage.RuinPortals | Where-Object Direction -eq Left | Select-Object -First 1
+FlyRuin $steeredPassage ($passageMouth.Depth - .32) 0 0
+$steeredPassage.SetRuinSteering($true, $false)
+$steeredPassage.Step(.02, .46)
+Assert ($steeredPassage.Phase -eq 'RuinTransfer') 'A takes the real side entrance.'
+$steeredPassage.SetRuinSteering($false, $true)
+Step $steeredPassage .36 .52
+Assert ($steeredPassage.RuinLane -gt .1 -and $steeredPassage.Progress -gt 0) 'An opposite input steers inside the connector.'
+Pose $steeredPassage Fist .16 .52
+$steeredPassage.SetHand([Echoes.Hand]::Open)
+Step $steeredPassage .19 .52
+Assert ($steeredPassage.Flight.Height -gt .16 -and $steeredPassage.Flight.Speed -gt 0) 'A release already changes height during the passage.'
+$steeredPassage.SetRuinSteering($true, $false)
+for ($i = 0; $i -lt 1500 -and $steeredPassage.Phase -eq 'RuinTransfer' -and $steeredPassage.Progress -lt .93; $i++) {
+    $steeredPassage.Step(.02, .52)
+}
+Pose $steeredPassage Fist .10 .52
+$steeredPassage.SetHand([Echoes.Hand]::Open)
+CrossRuin $steeredPassage
+Assert ($steeredPassage.RuinLane -lt -.2 -and $steeredPassage.Flight.Height -gt .15) 'The new room keeps the lane and live jump from the passage.'
+$steeredPassage.SetRuinSteering($false, $true)
+Step $steeredPassage .28 0
+Assert ($steeredPassage.RuinSteering -gt .15) 'The first input in the new room takes effect immediately.'
 
 $touch = $enabled = 0
 Assert ([Echoes.ExhibitProtocol]::ReadInputs('EOL3 IN 3 7', [ref]$touch, [ref]$enabled)) 'The serial input still accepts both contacts.'

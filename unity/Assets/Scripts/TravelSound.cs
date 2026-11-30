@@ -179,8 +179,7 @@ namespace Echoes
                 journey.Age >= Journey.RuinValuationFirstLineDuration)
             {
                 priceSpoken = true;
-                var clip = journey.RuinCoins == 0 ? Resources.Load<AudioClip>("RuinBroker/" + language + "empty") :
-                    (priceLine = ComposePrice(language, journey.RuinCoins, journey.RuinTokenCost));
+                var clip = priceLine = ComposeDeviceValuation(language, journey.RuinOfferedTokens, journey.RuinCoinShortfall);
                 if (clip != null)
                 {
                     dialogue.Stop();
@@ -207,7 +206,7 @@ namespace Echoes
             }
         }
 
-        private static AudioClip ComposePrice(string language, int coins, int cost)
+        private static AudioClip ComposeDeviceValuation(string language, int coins, int shortfall)
         {
             string path="RuinBroker/"+language;
             var bank=Resources.Load<AudioClip>(path+"numbers");
@@ -218,25 +217,41 @@ namespace Echoes
             if (bank==null || map==null || prefix==null || suffix==null || owned==null) return null;
             string[] records=map.text.Split('\n');
             if (!ReadCoinNumber(bank, records, coins, out float[] totalNumber) ||
-                !ReadCoinNumber(bank, records, cost, out float[] costNumber)) return null;
+                !ReadCoinNumber(bank, records, shortfall, out float[] missingNumber)) return null;
             var have = new float[owned.samples];
             var need = new float[prefix.samples];
             var tail = new float[suffix.samples];
             if (!owned.GetData(have, 0) || !prefix.GetData(need, 0) || !suffix.GetData(tail, 0)) return null;
-            var words = new[] { have, totalNumber, tail, need, costNumber, tail };
+            var phrases = language == "en_" ? new[] { have, totalNumber, tail, need, missingNumber } :
+                new[] { have, totalNumber, tail, need, missingNumber, tail };
+            var words = new ArraySegment<float>[phrases.Length];
             int gap = bank.frequency / 18;
             int size = (words.Length - 1) * gap + bank.frequency / 10;
-            foreach (float[] word in words) size += word.Length;
+            for (int i = 0; i < words.Length; i++)
+            {
+                words[i] = TrimDialogue(phrases[i], bank.frequency / 60);
+                size += words[i].Count;
+            }
             var data = new float[size];
             int cursor = 0;
             for (int i = 0; i < words.Length; i++)
             {
-                Array.Copy(words[i], 0, data, cursor, words[i].Length);
-                cursor += words[i].Length + gap + (i == 2 ? bank.frequency / 10 : 0);
+                Array.Copy(words[i].Array, words[i].Offset, data, cursor, words[i].Count);
+                cursor += words[i].Count + gap + (i == 2 ? bank.frequency / 10 : 0);
             }
             var clip=AudioClip.Create("Archive valuation",data.Length,1,bank.frequency,false);
             clip.SetData(data,0);
             return clip;
+        }
+
+        private static ArraySegment<float> TrimDialogue(float[] samples, int padding)
+        {
+            int first = Array.FindIndex(samples, sample => Math.Abs(sample) > .002f);
+            if (first < 0) return new ArraySegment<float>(samples);
+            int last = Array.FindLastIndex(samples, sample => Math.Abs(sample) > .002f);
+            int start = Math.Max(0, first - padding);
+            int end = Math.Min(samples.Length, last + padding + 1);
+            return new ArraySegment<float>(samples, start, end - start);
         }
 
         private static bool ReadCoinNumber(AudioClip bank, string[] records, int coins, out float[] samples)

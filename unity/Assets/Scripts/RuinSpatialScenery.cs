@@ -8,6 +8,7 @@ namespace Echoes
         private sealed class RuinEnvelope
         {
             public Transform Root, Gallery;
+            public readonly List<MeshRenderer> Masonry = new List<MeshRenderer>();
             public readonly Dictionary<int,int> ClearanceSlots = new Dictionary<int,int>();
             public readonly Dictionary<ulong,Transform> CrossingWalls = new Dictionary<ulong,Transform>();
             public readonly Dictionary<ulong,Transform> CrossingFloors = new Dictionary<ulong,Transform>();
@@ -41,18 +42,22 @@ namespace Echoes
 
         private readonly Dictionary<int,RuinEnvelope> ruinEnvelopes = new Dictionary<int,RuinEnvelope>();
         private readonly List<Mesh> ruinSpatialMeshes = new List<Mesh>();
+        private readonly MaterialPropertyBlock ruinTextureProperties = new MaterialPropertyBlock();
+        private static readonly int RuinTextureOrigin=Shader.PropertyToID("_RuinTextureOrigin");
         private RuinPortal ruinLayoutIdentity;
         private int lastRuinExitPortalRoom = -1;
         private RuinPortal landingPortal;
         private int landingSourceRoom;
+        private Vector3 landingSourceOffset, ruinArrivalOffset;
         private float ruinVisualDistance, ruinVisualMouth, ruinVisualArrival, ruinArrivalDepth;
 
-        internal void SetRuinTransitionDistances(float distance,float mouth,float arrival,float arrivalDepth)
+        internal void SetRuinTransitionDistances(float distance,float mouth,float arrival,float arrivalDepth,Vector3 destinationOffset)
         {
             ruinVisualDistance=distance;
             ruinVisualMouth=mouth;
             ruinVisualArrival=arrival;
             ruinArrivalDepth=arrivalDepth;
+            ruinArrivalOffset=destinationOffset;
         }
 
         private bool RuinArrivalVisible(Journey journey) => journey.Phase==Stage.RuinTransfer &&
@@ -62,7 +67,7 @@ namespace Echoes
             int style=journey.RuinRoomStyle;
             Vector2 section=RuinGallerySection(style,RuinTrack.PortalAngle(portal.Direction));
             return new RuinTrackConnection(journey.RuinRoomId,journey.RuinRoomLength,portal,section,
-                portal.TargetRoom,journey.RuinRoomLengthFor(portal.TargetRoom),angle=>RuinGallerySection(style,angle));
+                portal.TargetRoom,journey.RuinRoomLengthFor(portal.TargetRoom),angle=>RuinGallerySection(style,angle),shortRoute:true);
         }
 
         internal static RuinRouteFrame RuinPassageStart(Journey journey)
@@ -98,10 +103,12 @@ namespace Echoes
             bool inside=transfer && ruinVisualDistance>=Mathf.Max(0,ruinVisualMouth-3.55f);
             bool lining=transfer && ruinVisualDistance>=Mathf.Max(0,ruinVisualMouth-8.2f);
             bool entering=RuinArrivalVisible(j);
+            bool destinationInView=transfer && ruinVisualDistance>=Mathf.Max(0,ruinVisualArrival-32f);
             if(entering)
             {
                 landingPortal=j.RuinEntrance;
                 landingSourceRoom=current;
+                landingSourceOffset=-ruinArrivalOffset;
             }
             // The camera trails the actor. Keep the collar behind the actor until the camera has cleared it too.
             bool holdingLanding=!transfer && j.Phase==Stage.RuinExplore && landingPortal?.TargetRoom==current &&
@@ -114,11 +121,23 @@ namespace Echoes
             foreach(var pair in ruinEnvelopes)
             {
                 bool source=pair.Key==current;
-                bool destination=entering && pair.Key==next;
+                bool destination=destinationInView && pair.Key==next;
                 bool retained=holdingLanding && pair.Key==landingSourceRoom;
                 pair.Value.Root.gameObject.SetActive(source || destination || retained);
                 if(!source && !destination && !retained) continue;
                 var envelope=pair.Value;
+                Vector3 offset=destination ? ruinArrivalOffset : retained ? landingSourceOffset : Vector3.zero;
+                if(envelope.Root.localPosition!=offset)
+                {
+                    envelope.Root.localPosition=offset;
+                    // Keep grain attached to its masonry when the room is placed against a different connector.
+                    foreach(var renderer in envelope.Masonry)
+                    {
+                        renderer.GetPropertyBlock(ruinTextureProperties);
+                        ruinTextureProperties.SetVector(RuinTextureOrigin,offset);
+                        renderer.SetPropertyBlock(ruinTextureProperties);
+                    }
+                }
                 bool passedMouth=source && inside && ruinVisualDistance>ruinVisualMouth+12f;
                 envelope.Gallery.gameObject.SetActive(destination || source && !passedMouth);
                 ulong cut=0;
@@ -250,12 +269,14 @@ namespace Echoes
                 int target=portal.TargetRoom;
                 int nextStyle=j.RuinRoomStyleFor(target);
                 var profile=RuinGallerySection(style,RuinTrack.PortalAngle(portal.Direction));
-                var connection=new RuinTrackConnection(room,length,portal,profile,target,j.RuinRoomLengthFor(target));
+                var connection=new RuinTrackConnection(room,length,portal,profile,target,j.RuinRoomLengthFor(target),shortRoute:true);
                 created.Branches.Add(portal.Id,BuildRuinConnector(created.Root,connection,portal.Direction,nextStyle,material,RuinGalleryStoneFor(nextStyle,target),
                     hue,RuinGalleryAccentFor(nextStyle,target)));
                 if(IsVerticalRuinGate(portal.Direction))
                     BuildRuinApproachLights(created.Root,room,style,length,portal,hue);
             }
+            created.Root.GetComponentsInChildren(true,created.Masonry);
+            created.Masonry.RemoveAll(renderer=>renderer.sharedMaterial!=tunnelStone && renderer.sharedMaterial!=tunnelMetal);
         }
 
         private static List<RuinCrossing> CollectRuinClearances(Journey j,int activeRoom)
@@ -270,19 +291,20 @@ namespace Echoes
                     if(portal.TargetRoom<0 || portal.Direction==RuinDirection.Exit || portal.Direction==RuinDirection.Forward ||
                         source!=activeRoom && portal.TargetRoom!=activeRoom) continue;
                     Vector2 profile=RuinGallerySection(style,RuinTrack.PortalAngle(portal.Direction));
-                    var path=new RuinTrackConnection(source,length,portal,profile,portal.TargetRoom,j.RuinRoomLengthFor(portal.TargetRoom));
+                    var path=new RuinTrackConnection(source,length,portal,profile,portal.TargetRoom,j.RuinRoomLengthFor(portal.TargetRoom),shortRoute:true);
                     // The shell and the tubes share exact positions. A crossing between two of
                     // the arcs is cut out of the masonry rather than hidden by a camera dissolve.
                     bool incoming=source!=activeRoom;
+                    Vector3 localOffset=incoming ? -path.DestinationOffset : Vector3.zero;
                     var crossing=new RuinCrossing(portal.Id,incoming);
                     clearances.Add(crossing);
-                    Vector3 previous=path.Entrance;
+                    Vector3 previous=path.Entrance+localOffset;
                     crossing.Bounds=new Bounds(previous,Vector3.zero);
                     for(int i=1;i<=44;i++)
                     {
                         // Allow more room as the final shaft widens into the gallery and the camera follows.
                         float progress=(incoming ? .86f : .827f)*i/44;
-                        Vector3 next=path.CentreAt(progress);
+                        Vector3 next=path.CentreAt(progress)+localOffset;
                         if(source==activeRoom && IsVerticalRuinGate(portal.Direction) && progress<.13f)
                         {
                             previous=next;

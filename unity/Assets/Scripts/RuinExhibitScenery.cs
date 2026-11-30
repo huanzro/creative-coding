@@ -85,20 +85,20 @@ namespace Echoes
             var entrance = journey.Phase == Stage.RuinTransfer ? journey.RuinEntrance : null;
             bool atMouth = entrance == null || ruinVisualDistance < ruinVisualMouth + 9f;
             if (atMouth)
-                DrawExhibitGallery(journey, sourceExhibits, room, journey.Distance, time, viewer);
+                DrawExhibitGallery(journey, sourceExhibits, room, journey.Distance, time, viewer, Vector3.zero);
             else
                 HideExhibitGallery(sourceExhibits);
 
             if (RuinArrivalVisible(journey))
             {
                 int destination = entrance.TargetRoom;
-                DrawExhibitGallery(journey, arrivingExhibits, destination, ruinArrivalDepth, time, viewer);
+                DrawExhibitGallery(journey, arrivingExhibits, destination, ruinArrivalDepth, time, viewer, ruinArrivalOffset);
             }
             else
                 HideExhibitGallery(arrivingExhibits);
         }
 
-        private void DrawExhibitGallery(Journey journey, ExhibitGallery gallery, int room, float depth, float time, Vector3 viewer)
+        private void DrawExhibitGallery(Journey journey, ExhibitGallery gallery, int room, float depth, float time, Vector3 viewer, Vector3 worldOffset)
         {
             int discipline = RuinDisciplineExhibits.Normalize(journey.RuinDisciplineFor(room));
             var mouths = journey.RuinPortalsFor(room);
@@ -123,7 +123,7 @@ namespace Echoes
                 var path = RuinTrack.Frame(room, length, exhibit.Depth);
                 float cycle = time * (.58f + .07f * Mathf.Sin(exhibit.Phase)) + exhibit.Phase;
                 exhibit.Root.localPosition = path.Point(exhibit.Side * (3.51f + .09f * Mathf.Sin(cycle * .68f)),
-                    exhibit.Height + .15f * Mathf.Sin(cycle) + .045f * Mathf.Sin(cycle * 1.61f));
+                    exhibit.Height + .15f * Mathf.Sin(cycle) + .045f * Mathf.Sin(cycle * 1.61f))+worldOffset;
                 float lensRoom = Mathf.InverseLerp(1.20f, 4.9f, Vector3.Distance(exhibit.Root.position, viewer));
                 exhibit.Root.localScale = Vector3.one * Mathf.SmoothStep(.08f, 1, lensRoom);
                 exhibit.Root.localRotation = path.Rotation * Quaternion.Euler(0, exhibit.Side * -10f, 0);

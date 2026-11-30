@@ -97,14 +97,15 @@ namespace Echoes
         private void DrawRuinGalleryStyle(Journey journey, float time)
         {
             bool arrival = RuinArrivalVisible(journey);
-            int count = PlaceRuinGallery(journey, journey.RuinRoomId, journey.Distance, time, 0);
+            bool sourceVisible=journey.Phase!=Stage.RuinTransfer || ruinVisualDistance<=ruinVisualMouth+12f;
+            int count = sourceVisible ? PlaceRuinGallery(journey, journey.RuinRoomId, journey.Distance, time, 0, Vector3.zero) : 0;
             if (arrival)
-                count = PlaceRuinGallery(journey, journey.RuinEntrance.TargetRoom, ruinArrivalDepth, time, count);
+                count = PlaceRuinGallery(journey, journey.RuinEntrance.TargetRoom, ruinArrivalDepth, time, count, ruinArrivalOffset);
             for (; count < GalleryBays; count++)
                 if (ruinGalleryBays[count] != null) ruinGalleryBays[count].Root.gameObject.SetActive(false);
         }
 
-        private int PlaceRuinGallery(Journey journey, int room, float playerDepth, float time, int count)
+        private int PlaceRuinGallery(Journey journey, int room, float playerDepth, float time, int count, Vector3 worldOffset)
         {
             int style = Mathf.Clamp(journey.RuinRoomStyleFor(room), 0, GalleryNames.Length - 1);
             float length = journey.RuinRoomLengthFor(room);
@@ -120,7 +121,7 @@ namespace Echoes
                 var bay = ruinGalleryBays[count] ?? (ruinGalleryBays[count] = CreateRuinGalleryBay());
                 var frame = RuinTrack.Frame(room, length, depth);
                 bay.Root.gameObject.SetActive(true);
-                bay.Root.localPosition = frame.Position;
+                bay.Root.localPosition = frame.Position+worldOffset-roomShell.localPosition;
                 bay.Root.localRotation = frame.Rotation;
                 if (bay.Room != room)
                 {

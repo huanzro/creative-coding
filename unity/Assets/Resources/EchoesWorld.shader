@@ -8,6 +8,7 @@ Shader "Hidden/Echoes/WorldSurface"
         _StageCoverage ("Projection background coverage", Float) = 1
         _StageLight ("Main scene brightness", Float) = 1
         _RuinThresholdMesh ("Clipped by the Ruins threshold", Float) = 0
+        _RuinTextureOrigin ("Ruins masonry placement", Vector) = (0,0,0,0)
         _GrainTex ("Surface color", 2D) = "gray" {}
         _Grain ("Surface texture strength and scale", Vector) = (0,.5,0,0)
     }
@@ -33,7 +34,7 @@ Shader "Hidden/Echoes/WorldSurface"
             sampler2D _GrainTex;
             float4 _Grain, _EchoesFootfall, _EchoesTerrainSink;
             float4 _EchoesAir, _EchoesKey, _EchoesAmbience, _EchoesWeather, _EchoesPool, _EchoesPoolColor;
-            float4 _EchoesThresholdPlane;
+            float4 _EchoesThresholdPlane, _RuinTextureOrigin;
             struct Vertex { float4 vertex:POSITION; float3 normal:NORMAL; float4 color:COLOR; };
             struct Varying
             {
@@ -98,7 +99,7 @@ Shader "Hidden/Echoes/WorldSurface"
                 bool emissive = _Surface > 2.5 && _Surface < 3.5;
                 if (!emissive)
                 {
-                    float3 p=i.world;
+                    float3 p=i.world-_RuinTextureOrigin.xyz;
                     if (_Surface > .5 && _Surface < 1.5) p *= float3(4.1,.51,4.1);
                     float pattern = .69*noise(p*2.43)+.24*noise(p*7.21)+.07*noise(p*21.7);
                     float scratch = noise(p*14);
@@ -106,7 +107,7 @@ Shader "Hidden/Echoes/WorldSurface"
                     color *= .74+.53*pattern + pores*.081;
                     if (_Grain.x>.01)
                     {
-                        float3 q=i.world*_Grain.y;
+                        float3 q=(i.world-_RuinTextureOrigin.xyz)*_Grain.y;
                         if (_Surface>.5 && _Surface<1.5) q.y*=.63;
                         float3 w=pow(abs(n),4);
                         w/=max(.001,w.x+w.y+w.z);

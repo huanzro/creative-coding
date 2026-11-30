@@ -48,6 +48,7 @@ namespace Echoes
             if (tunnelRoot == null) BuildRuinTunnel();
             tunnelRoot.gameObject.SetActive(true);
             bool arriving=RuinArrivalVisible(journey);
+            roomShell.localPosition=arriving ? ruinArrivalOffset : Vector3.zero;
             int room=arriving ? journey.RuinEntrance.TargetRoom : journey.RuinRoomId;
             float depth=arriving ? ruinArrivalDepth : journey.Distance;
             float length=journey.RuinRoomLengthFor(room);
@@ -112,7 +113,7 @@ namespace Echoes
             tunnelStone = MaterialFor(stone.shader, "Archive glazed stone", 0);
             Grain(tunnelStone, "Stone", .27f, .60f);
             tunnelMetal = MaterialFor(stone.shader, "Archive bronze, ceramic and glass", 0);
-            archiveObjects = new RuinArtifacts(tunnelRoot, Layer);
+            archiveObjects = new RuinArtifacts(roomShell, Layer);
             axonSignals = new MeshRenderer[16];
             for (int i = 0; i < axonSignals.Length; i++)
             {

@@ -307,10 +307,10 @@ namespace Echoes
         private QuinticCurve approach;
         private Vector3 approachDetour;
         private float previousNarrowLength;
-        public readonly Vector3 Entrance, OpeningForward;
+        public readonly Vector3 Entrance, OpeningForward, DestinationOffset;
 
         public RuinTrackConnection(int room,float length,RuinPortal portal,Vector2 opening,int targetRoom,float tLength,
-            System.Func<float,Vector2> gallerySection=null)
+            System.Func<float,Vector2> gallerySection=null,bool shortRoute=false)
         {
             var mouthFrame=RuinTrack.Frame(room,length,portal.Depth);
             source=room;
@@ -324,8 +324,38 @@ namespace Echoes
             OpeningForward=RuinTrack.PortalForward(mouthFrame,portal);
             target=targetRoom;
             targetLength=tLength;
-            (boreEnd, connector, connectorDetour) = FitConnector(Entrance,OpeningForward,
-                RuinTrack.Frame(target,targetLength,ArrivalDepth),portal.Direction);
+            var arrival=RuinTrack.Frame(target,targetLength,ArrivalDepth);
+            if(shortRoute)
+            {
+                (boreEnd,connector,DestinationOffset)=FitShortConnector(arrival);
+                connectorDetour=Vector3.zero;
+            }
+            else (boreEnd,connector,connectorDetour)=FitConnector(Entrance,OpeningForward,arrival,portal.Direction);
+        }
+
+        private (Vector3,QuinticCurve,Vector3) FitShortConnector(RuinRouteFrame arrival)
+        {
+            // Locate the next gallery against the authored walking length instead of folding distant scenery.
+            float length=PreviousNarrowMetres()*RuinAtlas.ConnectorLengthMultiplier;
+            float bore=Mathf.Clamp(length*.15f,.65f,4.65f);
+            Vector3 end=Entrance+OpeningForward*bore;
+            Vector3 travel=OpeningForward+arrival.Forward;
+            if(travel.sqrMagnitude<.14f)
+                travel+=Vector3.Cross(Vector3.up,OpeningForward).normalized*.7f;
+            travel.Normalize();
+            var unit=new QuinticCurve(Vector3.zero,OpeningForward*.26f,travel,arrival.Forward*.26f);
+            float measured=0;
+            Vector3 last=Vector3.zero;
+            for(int sample=1;sample<=CurveSamples;sample++)
+            {
+                Vector3 next=unit.Point(sample/(float)CurveSamples);
+                measured+=Vector3.Distance(last,next);
+                last=next;
+            }
+            float span=(length-bore)/measured;
+            Vector3 joined=end+travel*span;
+            var curve=new QuinticCurve(end,OpeningForward*(span*.26f),joined,arrival.Forward*(span*.26f));
+            return (end,curve,joined-arrival.Point(0,.42f));
         }
 
         private static (Vector3, QuinticCurve, Vector3) FitConnector(Vector3 entrance, Vector3 forward,
@@ -429,8 +459,11 @@ namespace Echoes
             return (road.Forward+Vector3.up*slope).normalized;
         }
 
-        internal RuinRouteFrame ArrivalFrame(float t) => RuinTrack.Frame(target,targetLength,
-            Mathf.Lerp(ArrivalDepth,0,Mathf.InverseLerp(ArrivalParameter,1,t)));
+        internal RuinRouteFrame ArrivalFrame(float t)
+        {
+            var road=RuinTrack.Frame(target,targetLength,Mathf.Lerp(ArrivalDepth,0,Mathf.InverseLerp(ArrivalParameter,1,t)));
+            return new RuinRouteFrame(road.Position+DestinationOffset,road.Forward,road.Right);
+        }
 
         private void PrepareRoll()
         {
@@ -533,34 +566,6 @@ namespace Echoes
                 last = next;
             }
             return previousNarrowLength;
-        }
-
-        private float FoldedMetres(RuinRouteFrame start) =>
-            Mathf.Max(0, GalleryMetres(start) - MouthMetres(start) - PreviousNarrowMetres() * RuinAtlas.ConnectorLengthMultiplier);
-
-        public float GameplayMetres(RuinRouteFrame start) => TravelMetres(start) - FoldedMetres(start);
-
-        // The gallery network remains laid out in the overview. In play the dark throat
-        // joins the two nearby ends of each passage without showing the distant middle.
-        public float PassageSeam(RuinRouteFrame start) => (MouthMetres(start) + GalleryMetres(start) - FoldedMetres(start)) * .5f;
-
-        public float RouteDistance(RuinRouteFrame start, float gameplayDistance) =>
-            gameplayDistance >= PassageSeam(start) ? gameplayDistance + FoldedMetres(start) : gameplayDistance;
-
-        public void PassageSeamFrames(RuinRouteFrame start,out RuinRouteFrame before,out RuinRouteFrame after)
-        {
-            float length=TravelMetres(start);
-            float seam=PassageSeam(start);
-            before=Travel(start,seam/length);
-            after=Travel(start,RouteDistance(start,seam)/length);
-        }
-
-        public float GameplaySpeedLimit(RuinRouteFrame start, float progress)
-        {
-            float distance = GameplayMetres(start) * progress;
-            float throat = Mathf.Abs(distance - PassageSeam(start));
-            float speedLimit = SafeTransferSpeed(start, RouteDistance(start, distance) / TravelMetres(start));
-            return Mathf.Lerp(Mathf.Min(speedLimit, 4f), speedLimit, Mathf.InverseLerp(.85f, 3f, throat));
         }
 
         private void PrepareTravel(RuinRouteFrame start)
@@ -758,7 +763,7 @@ namespace Echoes
             {
                 float depth=RuinTrack.DepthForMetres(target,targetLength,travelled-length);
                 var road=RuinTrack.Frame(target,targetLength,depth);
-                return new RuinRouteFrame(road.Point(0,LandingHeight),road.Forward,road.Right);
+                return new RuinRouteFrame(road.Point(0,LandingHeight)+DestinationOffset,road.Forward,road.Right);
             }
             return SampleTravel(start,ParameterAt(travelled));
         }

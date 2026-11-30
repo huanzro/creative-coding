@@ -54,13 +54,13 @@ namespace Echoes
             string english = journey.RuinRetryState switch
             {
                 RuinRetryPhase.Valuation => journey.Age < Journey.RuinValuationFirstLineDuration
-                    ? "I price every artifact in gold. First, let us see what you carried here."
-                    : journey.RuinCoins == 0 ? "You brought no items. The exit is free." :
-                        $"You have {journey.RuinCoins} coins. It costs {journey.RuinTokenCost} to leave.",
-                RuinRetryPhase.Bargain => "I can let you through. Will you give me your own heart and brain as well?",
-                RuinRetryPhase.Accepted => journey.Age < 2.55f ? "Exchange confirmed. Stay within the ring." : "Payment complete. The exit is open.",
+                    ? "I will convert your phones and computers into coins. Let us see what they are worth."
+                    : $"Your devices are worth {journey.RuinOfferedTokens} coins. The exit costs {journey.RuinTokenCost}. You are {journey.RuinCoinShortfall} short.",
+                RuinRetryPhase.Bargain => "Will you give me your own heart and brain? I will cover the difference and let you pass.",
+                RuinRetryPhase.Accepted => journey.Age < 2.55f ? "Exchange confirmed. Stay within the ring." : "The trade covers the difference. The exit is open.",
                 RuinRetryPhase.Declined => journey.Age < 2.15f ? "Beside mine, your brain is only a toy." :
-                    journey.Age < 4.12f ? "Your heart will stop one day." : "Why hold on so tightly?",
+                    journey.Age < 4.12f ? "Your heart will stop one day." : journey.Age < 6f ? "Why hold on so tightly?" :
+                        "I will open the exit. Take them with you.",
                 _ => RuinExplorationMessage(message)
             };
             return string.IsNullOrEmpty(message) ? "" : EchoesLocale.T(message, english);
@@ -239,10 +239,8 @@ namespace Echoes
         private void DrawRuinTokenLedger(Journey journey)
         {
             const float x = 948, y = 79, width = 303;
-            bool bargaining = journey.RuinRetryState == RuinRetryPhase.Bargain;
             bool settled = journey.RuinRevealedTokens >= journey.RuinTokenCost;
-            float height = bargaining ? 151 : 123;
-            Paint(new Rect(x, y, width, height), InkGlass);
+            Paint(new Rect(x, y, width, 145), InkGlass);
             Paint(new Rect(x, y, width, 2), settled ? Mint : GlassBlue);
             GUI.Label(new Rect(x + 14, y + 8, 136, 27), EchoesLocale.T("出口结算", "Exit toll"), body);
             DrawRuinCoin(new Vector2(x + 159, y + 21), 7);
@@ -257,14 +255,10 @@ namespace Echoes
             GUI.Label(new Rect(x + 14, y + 77, width - 28, 24),
                 EchoesLocale.T($"电脑 ×{journey.RuinComputers}  ·  {Journey.RuinComputerTokenRate} 金币 / 件",
                     $"Computers ×{journey.RuinComputers}  ·  {Journey.RuinComputerTokenRate} coins each"), body);
-            if (bargaining)
-            {
-                string reserved = journey.RuinRetainedKind == RuinObjectKind.Heart ? EchoesLocale.T("保留一颗心脏", "Keep one heart") :
-                    journey.RuinRetainedKind == RuinObjectKind.Brain ? EchoesLocale.T("保留一个大脑", "Keep one brain") :
-                    EchoesLocale.T("本次无保留藏品", "No artifact reserved");
-                GUI.Label(new Rect(x + 14, y + 110, width - 28, 30),
-                    reserved, body);
-            }
+            string balance = settled ? EchoesLocale.T("差额由交易补齐", "Difference covered by the trade") :
+                EchoesLocale.T($"设备合计 {journey.RuinOfferedTokens} 枚  ·  还差 {journey.RuinCoinShortfall} 枚",
+                    $"Devices {journey.RuinOfferedTokens} coins  ·  Short {journey.RuinCoinShortfall}");
+            GUI.Label(new Rect(x + 14, y + 104, width - 28, 30), balance, body);
         }
 
         private void DrawRuinInventory(Journey journey)

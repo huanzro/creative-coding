@@ -105,8 +105,6 @@ namespace Echoes
                     Vector2 lane = lateral * (sideways ? area.height : area.width) * frame.ruinLane * (mirror ? -.13f : .13f);
                     center += lane;
                     source += lane;
-                    if (frame.ruinTransfer >= 0)
-                        visibility -= .40f * Mathf.Sin(Mathf.Clamp01(frame.ruinTransfer) * Mathf.PI);
                     DrawRuinFinds(frame, synced ? anchor : center, bodySize, mirror, sideways);
                 }
                 if (synced) center = source = anchor;

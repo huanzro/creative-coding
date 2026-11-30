@@ -90,7 +90,8 @@ namespace Echoes
             string copy=room==RuinAtlas.ExitRoom ? EchoesLocale.T("往日边缘","The Far Archive") :
                 EchoesLocale.T(ChineseGalleries[style],GalleryNames[style]);
             if(ruinGalleryNameplate==null) ruinGalleryNameplate=BuildGuideSign(GuideCopy.GetLength(0),new Vector2(2.52f,.78f),false);
-            ruinGalleryNameplate.Root.SetPositionAndRotation(road.Point(-2.84f,0)+Vector3.up*RuinY,road.Rotation);
+            ruinGalleryNameplate.Root.SetPositionAndRotation(road.Point(-2.84f,0)+Vector3.up*RuinY+
+                (arriving ? ruinArrivalOffset : Vector3.zero),road.Rotation);
             ruinGalleryNameplate.Root.gameObject.SetActive(true);
             SetGuideCopy(ruinGalleryNameplate,copy);
         }

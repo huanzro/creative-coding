@@ -239,7 +239,11 @@ foreach ($device in (RuinFixtureObjects $lastGame | Where-Object Kind -in 'Phone
 }
 $reserveBrain = RuinFixtureObjects $lastGame | Where-Object Kind -eq 'Brain' | Select-Object -First 1
 InvokeRuinFixture $lastGame 'RecordRuinPickup' @($reserveBrain)
-AssertRuinLoot ($lastGame.RuinRetainedKind -eq 'Brain' -and $lastGame.RuinCoins - $lastGame.RuinTokenCost -eq 4) 'The toll holds back exactly one brain when no heart is carried.'
+$deviceCredit = 5 * $lastGame.RuinPhones + 6 * $lastGame.RuinComputers
+$computerShortfall = [Math]::Max(1, 6 * $lastGame.RuinComputers - 1)
+AssertRuinLoot ($lastGame.RuinHearts -eq 0 -and $lastGame.RuinBrains -eq 1 -and
+    $lastGame.RuinOfferedTokens -eq $deviceCredit -and $lastGame.RuinCoinShortfall -eq $computerShortfall -and
+    $lastGame.RuinTokenCost -eq $deviceCredit + $computerShortfall) 'A brain counts toward collection value while the shortfall uses the actual hearts and computers.'
 AssertRuinLoot (InvokeRuinFixture $lastGame 'OfferRuinLoot' @($lastChest)) 'The sixteenth chest opens.'
 AdvanceRuinChest $lastGame .80
 1..3 | ForEach-Object { [void]$lastGame.Touch(0) }
@@ -252,5 +256,13 @@ AssertRuinLoot ($lastReload.Restore($lastSave)) 'A checkpoint with the top stock
 $lastRestored = $lastReload.RuinObjects | Where-Object Kind -eq 'Chest'
 AssertRuinLoot ($lastReload.RuinChestRemaining($lastRestored) -eq 3 -and $lastReload.RuinInventory -eq $capacity -and
     $lastReload.RuinChests -eq 1) 'Expanded chest stock and discovery survive reload.'
+
+$emptyQuote = [Echoes.Journey]::new(26)
+$emptyQuote.SelectChapter(1)
+AssertRuinLoot ($emptyQuote.RuinOfferedTokens -eq 0 -and $emptyQuote.RuinCoinShortfall -eq 1 -and
+    $emptyQuote.RuinTokenCost -eq 1) 'An empty collection still cannot pay the exit toll.'
+foreach ($item in 1..$capacity) { [void](InvokeRuinFixture $emptyQuote 'AddRuinFind' @([Echoes.RuinObjectKind]::Computer)) }
+AssertRuinLoot ($emptyQuote.RuinOfferedTokens -eq 90 -and $emptyQuote.RuinCoinShortfall -eq 89 -and
+    $emptyQuote.RuinTokenCost -eq 179) 'Even a bag of fifteen computers stays 89 coins short of the exit.'
 
 Write-Output 'Passed sixteen chests, automatic pickups, full-bag swaps, dynamic coins, stock and legacy reloads.'

@@ -35,7 +35,7 @@ namespace Echoes
         {
             if (slot == ruinNiches.Count)
             {
-                Transform root = Group("Side archive shelf", tunnelRoot);
+                Transform root = Group("Side archive shelf", roomShell);
                 Transform stonework = RuinPiece("Stone shelf plinth", null, tunnelStone, root);
                 Transform fittings = RuinPiece("Archive cabinet and lantern case", null, tunnelMetal, root);
                 Transform marker = RuinPiece("Archive lantern and path to its shelf", null, glow, root);

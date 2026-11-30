@@ -344,7 +344,7 @@ namespace Echoes
             Gesture = next;
             if (next == Hand.Open) Started = true;
             if (!InStars && previous == Hand.Fist && next == Hand.Open && (cameraGesture || Held >= (Lesson >= 0 ? .13f : .065f)) && Phase != Stage.Complete &&
-                !IsForestSequence && !IsRuinSequence)
+                !IsForestSequence)
                 Release();
             Held = Charge = 0;
         }
@@ -386,7 +386,7 @@ namespace Echoes
             bool ruinDescending = InRuins && Flight.Speed < -.035f;
             if (InRuins)
             {
-                if (!IsRuinSequence && Phase != Stage.RuinRetry && !RuinLootOpen && advanceJourney && Gesture != Hand.Missing)
+                if (Phase != Stage.RuinRetry && !RuinLootOpen && advanceJourney && Gesture != Hand.Missing)
                     Flight.StepForest(dt, Gesture, RuinHeightLimit);
             }
             else if (Lesson >= 0) Flight.Step(dt, Gesture);
@@ -415,6 +415,7 @@ namespace Echoes
                 Time += dt;
                 Age += dt;
                 Voice = Gesture == Hand.Missing ? 0 : PoseVoice;
+                if (IsRuinSequence) ChargeHeldGesture(dt);
                 UpdateRuins(dt);
                 return;
             }
@@ -444,14 +445,17 @@ namespace Echoes
             Time += dt;
             Age += dt;
             Voice = PoseVoice;
-            if (Gesture == Hand.Fist)
-            {
-                Held += dt;
-                Charge += (Voice - Charge) * (1 - (float)Math.Exp(-dt / .16f));
-            }
+            ChargeHeldGesture(dt);
             if (Lesson >= 0) UpdatePractice(dt);
             else if (Chapter == 0) UpdateForest(dt);
             else UpdateRuins(dt, ruinDescending);
+        }
+
+        private void ChargeHeldGesture(float dt)
+        {
+            if (Gesture != Hand.Fist) return;
+            Held += dt;
+            Charge += (Voice - Charge) * (1 - (float)Math.Exp(-dt / .16f));
         }
 
         private void Walk(float dt, float speed) => Distance += dt * speed * (1 + Voice * .73f);

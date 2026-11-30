@@ -384,7 +384,7 @@ namespace Echoes
             view.DrawControls(heading, state.message, state.left, state.right, state.voice,
                 option => Choose(option.ToString()), Select, () => Retry(""), () => Restore(""),
                 () => Pause(paused ? "0" : "1"), paused, characterOnly, journey.ForestMazeWalkArea,
-                journey.InForest || ruinSurvey || journey.InRuins && journey.Phase == Stage.RuinExplore && !journey.RuinLootOpen,
+                journey.InForest || ruinSurvey || journey.CanSteerRuin,
                 journey.InStars, !ruinEnding || ruinSurvey || journey.RuinRetryState == RuinRetryPhase.Bargain,
                 ruinEnding, ruinSurvey,
                 ToggleSettings, settings ? DrawSettings : (Action<GUIStyle, GUIStyle>)null);
@@ -703,8 +703,7 @@ namespace Echoes
             bool ending = journey.Phase == Stage.RuinRetry;
             bool allowTouch = !paused && !journey.IsOpening && !journey.StarFinaleActive &&
                 (!ending || survey || journey.RuinRetryState == RuinRetryPhase.Bargain);
-            bool continuous = journey.InForest || survey || journey.InRuins && !ending &&
-                journey.Phase == Stage.RuinExplore && !journey.RuinLootOpen;
+            bool continuous = journey.InForest || survey || journey.CanSteerRuin;
             view.DrawEditorOperator(viewport, ref scroll, state.left, state.right, allowTouch, continuous,
                 option => { editorTouch = option; Touch(option, false); }, ReleaseEditorTouch,
                 option => Touch(option, false), paused, () => Pause(paused ? "0" : "1"), () => Retry(""),
@@ -809,10 +808,10 @@ namespace Echoes
             RuinPortal portal = game.RuinEntrance;
             RuinTrackConnection path = WorldSet.RuinConnection(game, portal);
             RuinRouteFrame start = WorldSet.RuinPassageStart(game);
-            float distance = path.GameplayMetres(start);
+            float distance = path.TravelMetres(start);
             float source = RuinTrack.RouteMetresPerDepth(game.RuinRoomId, game.RuinRoomLength);
             float destination = RuinTrack.RouteMetresPerDepth(portal.TargetRoom, game.RuinRoomLengthFor(portal.TargetRoom));
-            return new RuinTransferMetrics(distance, source, destination, progress => path.GameplaySpeedLimit(start, progress));
+            return new RuinTransferMetrics(distance, source, destination, progress => path.SafeTransferSpeed(start, progress));
         }
 
         private void TrackTouch(int option, bool down, bool physical)
