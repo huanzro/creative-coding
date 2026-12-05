@@ -225,15 +225,25 @@ namespace Echoes
                 Paint(new Rect(x + 20, y + 66, (width - 40) * remaining / Journey.RuinSurveyDuration, 2), GlassBlue);
                 return;
             }
-            bool showLedger = phase == RuinRetryPhase.Valuation || phase == RuinRetryPhase.Bargain ||
+            bool choosing = phase == RuinRetryPhase.Bargain;
+            if (choosing)
+            {
+                Paint(new Rect(32, 22, 326, 72), new Color(.018f, .037f, .059f, .94f));
+                DrawStageText(new Rect(47, 30, 294, 26), journey.RuinRetryLeftLabel, stageBody);
+                DrawStageText(new Rect(47, 60, 294, 26), journey.RuinRetryRightLabel, stageBody);
+            }
+            bool showLedger = phase == RuinRetryPhase.Valuation || choosing ||
                 phase == RuinRetryPhase.Accepted && journey.Age < 3.9f;
             if (showLedger) DrawRuinTokenLedger(journey);
             if (string.IsNullOrEmpty(journey.Message)) return;
-            const float left = 302, widthSubtitle = 676, ySubtitle = 573;
-            Paint(new Rect(left, ySubtitle, widthSubtitle, 62), InkGlass);
-            Paint(new Rect(left, ySubtitle, 2, 62), Opacity(GlassBlue, .86f));
-            GUI.Label(new Rect(left + 18, ySubtitle + 5, 130, 25), EchoesLocale.T("机器人", "Broker"), body);
-            GUI.Label(new Rect(left + 18, ySubtitle + 30, widthSubtitle - 36, 27), RuinPlayerMessage(journey), body);
+            const float left = 302, widthSubtitle = 676, bottom = 635;
+            float height = choosing ? 84 : 62;
+            float top = bottom - height;
+            Paint(new Rect(left, top, widthSubtitle, height), choosing ? Opacity(InkGlass, .94f) : InkGlass);
+            Paint(new Rect(left, top, 2, height), Opacity(GlassBlue, .86f));
+            GUIStyle subtitle = choosing ? stageBody : body;
+            GUI.Label(new Rect(left + 18, top + 5, 130, 25), EchoesLocale.T("机器人", "Broker"), subtitle);
+            GUI.Label(new Rect(left + 18, top + 30, widthSubtitle - 36, choosing ? 50 : 27), RuinPlayerMessage(journey), subtitle);
         }
 
         private void DrawRuinTokenLedger(Journey journey)

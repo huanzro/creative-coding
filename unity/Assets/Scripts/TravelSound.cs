@@ -6,7 +6,7 @@ namespace Echoes
     internal sealed class TravelSound : IDisposable
     {
         private const int Rate = 24000;
-        private readonly AudioSource source, wind, machinery, dialogue, piano;
+        private readonly AudioSource source, wind, machinery, dialogue, piano, music;
         private readonly AudioClip[] cues = new AudioClip[Enum.GetValues(typeof(JourneyCue)).Length];
         private readonly AudioClip[] machineScenes = new AudioClip[4];
         private readonly AudioClip[] rescues = new AudioClip[2];
@@ -38,6 +38,10 @@ namespace Echoes
             piano=owner.AddComponent<AudioSource>();
             piano.playOnAwake=false;
             piano.volume=.63f;
+            music=owner.AddComponent<AudioSource>();
+            music.playOnAwake=false;
+            music.loop=true;
+            music.spatialBlend=0;
         }
 
         public void Follow(Journey journey, bool paused)
@@ -46,6 +50,7 @@ namespace Echoes
             FollowMachine(journey, paused);
             FollowDialogue(journey, paused);
             FollowFinale(journey, paused);
+            FollowMusic(journey);
             if (journey.StarFinaleActive)
             {
                 if (source.isPlaying) source.Stop();
@@ -351,6 +356,67 @@ namespace Echoes
             return MachineClip("Golden impression piano",data);
         }
 
+        private void FollowMusic(Journey journey)
+        {
+            float gain = dialogue.isPlaying ? .075f : journey.IsOpening || piano.isPlaying ? .11f : .23f;
+            if (music.clip == null)
+            {
+                music.clip = ComposeJourneyMusic();
+                music.volume = gain;
+            }
+            if (!music.isPlaying) music.Play();
+            music.volume = Mathf.MoveTowards(music.volume, gain, Time.unscaledDeltaTime * .40f);
+        }
+
+        private static AudioClip ComposeJourneyMusic()
+        {
+            const float measure = 6.25f;
+            int[,] harmony =
+            {
+                { 48,55,60,64,67,74 }, { 45,52,57,60,64,67 },
+                { 41,48,57,60,64,67 }, { 43,50,55,60,62,67 },
+                { 52,55,60,64,67,72 }, { 45,52,57,60,64,71 },
+                { 50,57,60,65,69,72 }, { 43,55,57,60,65,69 }
+            };
+            int frames = Mathf.RoundToInt(harmony.GetLength(0) * measure * Rate);
+            var samples = new float[frames * 2];
+            for (int bar = 0; bar < harmony.GetLength(0); bar++)
+            {
+                float at = bar * measure;
+                AddMusicNote(samples, at - .24f, harmony[bar,0], 7.5f, .105f, -.16f, true);
+                AddMusicNote(samples, at + .09f, harmony[bar,1], 6.9f, .077f, .17f, true);
+                AddMusicNote(samples, at + .54f, harmony[bar,2], 4.5f, .155f, -.23f, false);
+                AddMusicNote(samples, at + 1.63f, harmony[bar,3], 4.3f, .124f, .17f, false);
+                AddMusicNote(samples, at + 2.84f, harmony[bar,4], 4.0f, .109f, -.12f, false);
+                AddMusicNote(samples, at + (bar % 2 == 0 ? 4.14f : 4.67f), harmony[bar,5], 3.9f, .094f, .24f, false);
+            }
+            var clip = AudioClip.Create("Echoes continuous music", frames, 2, Rate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        private static void AddMusicNote(float[] samples, float onset, int midi, float seconds, float gain, float pan, bool sustained)
+        {
+            int frames = samples.Length / 2;
+            int cursor = (Mathf.RoundToInt(onset * Rate) + frames) % frames;
+            int length = Mathf.RoundToInt(seconds * Rate);
+            double frequency = 440 * Math.Pow(2, (midi - 69) / 12d);
+            double decay = sustained ? .19 : 1.24, attack = sustained ? .92 : .046;
+            double release = sustained ? 1.55 : .72;
+            // Wrap the tails into the next loop so the bar line keeps ringing naturally.
+            for (int i = 0; i < length; i++)
+            {
+                double t = i / (double)Rate;
+                double edge = Math.Min(1, Math.Min(t / attack, (seconds - t) / release));
+                double envelope = edge * edge * (3 - 2 * edge) * Math.Exp(-decay * t);
+                double wave = Tone(t, frequency) + .154 * Tone(t, frequency * 2.002) + .041 * Tone(t, frequency * 3.008);
+                float sample = (float)(wave * envelope * gain);
+                samples[2 * cursor] += sample * (1 - pan);
+                samples[2 * cursor + 1] += sample * (1 + pan);
+                if (++cursor == frames) cursor = 0;
+            }
+        }
+
         private static AudioClip ComposeMachineLoop()
         {
             var samples=new float[Rate*4];
@@ -617,6 +683,12 @@ namespace Echoes
 
         public void Dispose()
         {
+            if (music!=null)
+            {
+                music.Stop();
+                if (music.clip!=null) UnityEngine.Object.Destroy(music.clip);
+                UnityEngine.Object.Destroy(music);
+            }
             if (piano!=null) UnityEngine.Object.Destroy(piano);
             if (dialogue!=null) UnityEngine.Object.Destroy(dialogue);
             if (finalePiano!=null) UnityEngine.Object.Destroy(finalePiano);

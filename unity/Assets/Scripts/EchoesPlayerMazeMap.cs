@@ -24,21 +24,32 @@ namespace Echoes
                 mazePreviewRemaining = 10;
             }
             else if (!paused) mazePreviewRemaining = Mathf.Max(0, mazePreviewRemaining - Time.unscaledDeltaTime);
-            if (keyboard && !settings && !characterOnly && Input.GetKeyDown(KeyCode.F2))
-                ToggleMazeMap();
+            if (keyboard && !characterOnly && Input.GetKeyDown(KeyCode.F2))
+                ToggleMazeMapSettings();
         }
 
-        private void DrawMazeMapControls()
+        private void DrawMazePreview()
         {
-            var command = view.DrawMazeMap(journey, mazeMapOpen, mazeMapRoute, mazePreviewRemaining);
-            if (command == MazeMapCommand.Toggle) ToggleMazeMap();
+            var command = view.DrawMazePreview(journey, mazeMapRoute, mazePreviewRemaining);
+            if (command == MazeMapCommand.ClosePreview) mazePreviewRemaining = 0;
             if (command == MazeMapCommand.Route) mazeMapRoute = !mazeMapRoute;
         }
 
-        private void ToggleMazeMap()
+        private void ToggleMazeMapSettings()
         {
-            mazeMapOpen = !mazeMapOpen && mazePreviewRemaining <= 0;
-            mazePreviewRemaining = 0;
+#if UNITY_EDITOR
+            mazeMapOpen = !mazeMapOpen || !editorOperatorVisible;
+            if (mazeMapOpen) OperatorWindowRequested?.Invoke();
+#else
+            mazeMapOpen = !mazeMapOpen || !settings;
+            settings = true;
+#endif
+        }
+
+        private void DrawMazeSettings(GUIStyle button)
+        {
+            if (LocaleGui.Button(new Rect(291, 12, 158, 31), "返回游戏设置", button)) mazeMapOpen = false;
+            else if (view.DrawMazeMapSettings(journey, mazeMapRoute)) mazeMapRoute = !mazeMapRoute;
         }
     }
 }

@@ -2,6 +2,7 @@
  * Trail signs introduce the rules where the player can use them. Wood, brass and short inscriptions
  * keep the guidance in the forest and the archive, with the machine route still inviting exploration.
  */
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -40,7 +41,8 @@ namespace Echoes
             { "给上、下两个光位种光\n靠近光位，张手持续发声", "Plant at both the high and low sites\nOpen your hand and sustain a sound" },
             { "在心脏中央种光\n靠近光位，张手持续发声", "Plant a light in the machine's heart\nOpen your hand and sustain a sound" },
             { "收集藏品，换取金币\n心脏 3 · 大脑 4\n手机 5 · 电脑 6", "Collect items worth coins\nHeart 3 · Brain 4\nPhone 5 · Computer 6" },
-            { "留意发光的宝箱\n靠近后按 B 或鼠标右键打开", "Look for glowing chests\nGet close and press B or right-click" }
+            { "靠近物品自动拾取\n留意发光的宝箱\n靠近后按 B 或鼠标右键打开",
+              "Move close to collect items\nWatch for glowing chests\nGet close, then press B or right-click" }
         };
 
         private readonly GuideSign[] guideSigns = new GuideSign[GuideCopy.GetLength(0)];
@@ -81,9 +83,13 @@ namespace Echoes
             else
                 for (int i = 0; i < (int)TrailGuide.RuinItems; i++) HideGuideSign((TrailGuide)i);
 
-            bool entrance = ruins && journey.RuinRoomId == 0 && journey.Phase == Stage.RuinExplore;
-            SetRuinGuide(TrailGuide.RuinItems, 2.05f, -2.18f, journey, entrance);
-            SetRuinGuide(TrailGuide.RuinChest, 4.1f, 2.13f, journey, entrance);
+            bool exploring = ruins && journey.Phase == Stage.RuinExplore;
+            bool arriving = ruins && RuinArrivalVisible(journey);
+            int room = arriving ? journey.RuinEntrance.TargetRoom : journey.RuinRoomId;
+            Vector3 offset = arriving ? ruinArrivalOffset : Vector3.zero;
+            SetRuinGuide(TrailGuide.RuinItems, 2.05f, -2.18f, journey, 0, offset, room == 0 && (exploring || arriving));
+            SetRuinGuide(TrailGuide.RuinChest, room == 0 ? 4.1f : 2.25f, room == 0 ? 2.13f : 2.84f,
+                journey, room, offset, exploring || arriving);
             DrawRuinGalleryNameplate(journey,ruins);
         }
 
@@ -120,11 +126,11 @@ namespace Echoes
             SetGuideSign(guide, at, heading * Quaternion.Euler(0, side * 7, 0));
         }
 
-        private void SetRuinGuide(TrailGuide guide, float depth, float side, Journey journey, bool show)
+        private void SetRuinGuide(TrailGuide guide, float depth, float side, Journey journey, int room, Vector3 offset, bool show)
         {
             if (!show) { HideGuideSign(guide); return; }
-            var road = RuinTrack.Frame(journey.RuinRoomId, journey.RuinRoomLength, depth);
-            SetGuideSign(guide, road.Point(side, 0) + Vector3.up * RuinY, road.Rotation);
+            var road = RuinTrack.Frame(room, journey.RuinRoomLengthFor(room), depth);
+            SetGuideSign(guide, road.Point(side, 0) + Vector3.up * RuinY + offset, road.Rotation);
         }
 
         private void HideGuideSign(TrailGuide guide)
@@ -139,8 +145,9 @@ namespace Echoes
             Vector2 size = guide switch
             {
                 TrailGuide.Fork => new Vector2(3.87f, 1.46f),
-                TrailGuide.Rescue or TrailGuide.MazePlanting or TrailGuide.HeartPlanting or TrailGuide.RuinChest => new Vector2(3.18f, 1.12f),
+                TrailGuide.Rescue or TrailGuide.MazePlanting or TrailGuide.HeartPlanting => new Vector2(3.18f, 1.12f),
                 TrailGuide.RuinItems => new Vector2(2.72f, 1.56f),
+                TrailGuide.RuinChest => new Vector2(3.18f, 1.47f),
                 _ => new Vector2(2.64f, 1.05f)
             };
             float height = guide switch
@@ -170,10 +177,11 @@ namespace Echoes
             sign.Lettering.transform.localPosition = sign.LettersCenter - measured.center * scale;
         }
 
-        private GuideSign BuildGuideSign(string name, Vector2 size, float panelY = 1.76f, bool fork = false)
+        private GuideSign BuildGuideSign(string name, Vector2 size, float panelY = 1.76f, bool fork = false,
+            Transform parent = null, List<Mesh> ownedMeshes = null)
         {
-            var node = Group(name, lowerWorld.transform);
-            var panel = new WorldMesh(meshes);
+            var node = Group(name, parent != null ? parent : lowerWorld.transform);
+            var panel = new WorldMesh(ownedMeshes ?? meshes);
             Color board = new Color(.115f, .078f, .055f);
             Color brass = new Color(.66f, .46f, .23f);
             Vector3 face = new Vector3(0, panelY, 0);
@@ -181,7 +189,8 @@ namespace Echoes
             foreach (int side in new[] { -1, 1 })
             {
                 float stake = size.x * (fork ? .46f : .33f) * side;
-                panel.Box(new Vector3(stake, panelY * .43f, .062f), new Vector3(.085f, panelY * 1.04f, .13f), Quaternion.identity, board);
+                if (panelY > 0)
+                    panel.Box(new Vector3(stake, panelY * .43f, .062f), new Vector3(.085f, panelY * 1.04f, .13f), Quaternion.identity, board);
                 panel.Box(face + new Vector3(0, side * (size.y * .5f - .055f), -.068f), new Vector3(size.x - .09f, .024f, .015f), Quaternion.identity, brass);
                 panel.Box(face + new Vector3(side * (size.x * .5f - .056f), 0, -.068f), new Vector3(.021f, size.y - .10f, .014f), Quaternion.identity, brass);
                 if (fork)

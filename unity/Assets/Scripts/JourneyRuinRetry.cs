@@ -104,10 +104,10 @@ namespace Echoes
                 ? (RuinRetryRecordKind)checkpoint.ruinRetryRecord : RuinRetryRecordKind.None;
             ruinRetryLastLane = Math.Sign(checkpoint.ruinRetryLastLane);
             RuinRetryAttempts = Math.Max(0, checkpoint.ruinRetryAttempts);
-            float exitLength = RuinAtlas.PreviousExitLength * RuinAtlas.GalleryLengthMultiplier;
+            const float expandedExitLength = RuinAtlas.PreviousExitLength * RuinAtlas.PreviousGalleryLengthMultiplier;
             ruinRetryWall = checkpoint.ruinRetryWall && (checkpoint.ruinRetryDepth == RuinAtlas.PreviousExitLength ||
-                checkpoint.ruinRetryDepth == exitLength);
-            RuinRetryWallDepth = ruinRetryWall ? exitLength : 0;
+                checkpoint.ruinRetryDepth == expandedExitLength || Math.Abs(checkpoint.ruinRetryDepth - RuinAtlas.ExitLength) < .001f);
+            RuinRetryWallDepth = ruinRetryWall ? RuinAtlas.ExitLength : 0;
             RuinRetryOutcome = (uint)checkpoint.ruinRetryOutcome <= (uint)RuinRetryResolution.Kept
                 ? (RuinRetryResolution)checkpoint.ruinRetryOutcome : RuinRetryResolution.None;
         }

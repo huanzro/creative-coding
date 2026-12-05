@@ -199,23 +199,24 @@ foreach ($nextRoom in 1,11,12,3,13,14,5,8,10) {
     Assert ($game.RuinWallPassages -eq $crossed) 'A finished transfer counts once.'
     if ($game.RuinWallPassages -eq $game.RuinWallPassagesRequired) { break }
 }
+$exitLength = 204 * (4 / 7)
 Assert ($game.RuinWallPassagesRequired -in 6..9 -and $game.RuinWallPassages -eq $game.RuinWallPassagesRequired -and
-    $game.Phase -eq 'RuinExplore' -and $game.RuinRoomId -eq 9 -and $game.RuinRoomLength -eq 204) 'The sixth through ninth transfer reaches the enlarged terminal gallery without skipping to its end.'
+    $game.Phase -eq 'RuinExplore' -and $game.RuinRoomId -eq 9 -and [Math]::Abs($game.RuinRoomLength - $exitLength) -lt .001) 'The sixth through ninth transfer enters the shortened terminal gallery without skipping to its end.'
 $queued = [Echoes.Journey]::new(13)
 Assert ($queued.Restore($game.Checkpoint) -and $queued.RuinWallPassages -eq $queued.RuinWallPassagesRequired) 'The queued wall survives a checkpoint.'
 FlyRuin $queued 7 .05 0
 Assert ($queued.RuinRetryState -eq 'Inactive') 'The wall does not trigger near the final tunnel entrance.'
 FlyRuin $queued 51 .05 0
 Assert ($queued.RuinRetryState -eq 'Inactive') 'Passing the old terminal length does not trigger the wall.'
-FlyRuin $queued 204 .05 0
-Assert ($queued.RuinRetryState -eq 'Impact' -and $queued.RuinRetryWallDepth -eq 204) 'Continuing to the final tunnel end triggers the restored wall.'
-FlyRuin $game 204 .6 0
-Assert ($game.RuinRetryState -eq 'Impact' -and $game.RuinRetryWallDepth -eq 204) 'The final wall catches the player at its terminal end.'
+FlyRuin $queued $exitLength .05 0
+Assert ($queued.RuinRetryState -eq 'Impact' -and [Math]::Abs($queued.RuinRetryWallDepth - $exitLength) -lt .001) 'Continuing to the final tunnel end triggers the restored wall.'
+FlyRuin $game $exitLength .6 0
+Assert ($game.RuinRetryState -eq 'Impact' -and [Math]::Abs($game.RuinRetryWallDepth - $exitLength) -lt .001) 'The final wall catches the player at its terminal end.'
 $debugWall = [Echoes.Journey]::new(29)
 $debugWall.JumpToRuinWallDebugPoint()
 Assert ($debugWall.RuinCoins -eq 18 -and $debugWall.RuinOfferedTokens -eq 11 -and
     $debugWall.RuinCoinShortfall -eq 8 -and $debugWall.RuinTokenCost -eq 19) 'The debug run shows device credit, the heart-plus-computer shortfall, and their sum.'
-Assert ($debugWall.RuinRetryState -eq 'Impact' -and $debugWall.Age -eq 0 -and $debugWall.RuinRetryWallDepth -eq 204) 'The debug point starts the actual final-tunnel collision.'
+Assert ($debugWall.RuinRetryState -eq 'Impact' -and $debugWall.Age -eq 0 -and [Math]::Abs($debugWall.RuinRetryWallDepth - $exitLength) -lt .001) 'The debug point starts the actual final-tunnel collision.'
 Step $debugWall .46 0
 Assert ($debugWall.Cue -eq 'RuinWall') 'The debug point plays the same wall impact cue.'
 Step $game 1.60 0
@@ -225,9 +226,11 @@ Assert ($game.RuinRetryState -eq 'Survey') 'Crossing the wall reveals the archiv
 $choiceSave = $game.Checkpoint
 $legacyWall = [Echoes.Journey]::new(17)
 $legacyWallSave = $game.Checkpoint
-$legacyWallSave.ruinRetryDepth = 51
-Assert ($legacyWall.Restore($legacyWallSave) -and $legacyWall.RuinRetryState -eq 'Gate' -and
-    $legacyWall.RuinRetryWallDepth -eq 204) 'An old save at the wall resumes at the new terminal depth.'
+foreach ($savedWallDepth in 51,204) {
+    $legacyWallSave.ruinRetryDepth = $savedWallDepth
+    Assert ($legacyWall.Restore($legacyWallSave) -and $legacyWall.RuinRetryState -eq 'Gate' -and
+        [Math]::Abs($legacyWall.RuinRetryWallDepth - $exitLength) -lt .001) 'Both earlier wall depths resume at the new terminal depth.'
+}
 $refused = [Echoes.Journey]::new(17)
 Assert ($refused.Restore($choiceSave) -and $refused.RuinRetryState -eq 'Gate') 'Restoring at the wall restarts the entrance without reopening the old replay.'
 foreach ($room in $galleryOrder.Keys) {
@@ -737,7 +740,7 @@ Assert ($ceilingRoute.RuinLayer -eq 1) 'A ceiling branch leads to an independent
 $earlyUpper = [Echoes.Journey]::new(92)
 $earlyUpper.SelectChapter(1)
 $earlyGate = $earlyUpper.RuinPortals | Where-Object Id -eq 80
-Assert ($earlyGate -and $earlyGate.Direction -eq 'Upper' -and $earlyGate.Depth -eq 29 -and !$earlyGate.Hidden) 'The first hall has a visible upper route before the main junctions.'
+Assert ($earlyGate -and $earlyGate.Direction -eq 'Upper' -and [Math]::Abs($earlyGate.Depth - 29 * (4 / 7)) -lt .001 -and !$earlyGate.Hidden) 'The first hall has a visible upper route before the main junctions.'
 FlyRuin $earlyUpper ($earlyGate.Depth - 1.75) 0 0
 Pose $earlyUpper Fist .21 0
 Pose $earlyUpper Open 1.18 0
@@ -795,12 +798,11 @@ $directions = [System.Collections.Generic.HashSet[string]]::new()
 $styles = [System.Collections.Generic.HashSet[int]]::new()
 $depths = [System.Collections.Generic.HashSet[int]]::new()
 $kinds = @{ Phone=0; Computer=0; Heart=0; Brain=0 }
-$originalLengths = @(48,40,44,46,50,43,42,49,45,51,40,27,30,29,31,32)
+$previousLengths = @(192,40,44,46,50,43,42,49,45,204,40,27,30,29,31,32)
 for ($room=0; $room -lt 16; $room++) {
     $atlasSave.ruinRoom = $room
     Assert ($atlas.Restore($atlasSave)) 'Each authored room is valid as a saved starting threshold.'
-    $scale = if ($room -in 0,9) { 4 } else { 1 }
-    Assert ($atlas.RuinRoomLength -eq $originalLengths[$room] * $scale) 'Each gallery is four times the length of the previous release.'
+    Assert ([Math]::Abs($atlas.RuinRoomLength - $previousLengths[$room] * (4 / 7)) -lt .001) 'Each gallery is four sevenths of its previous length.'
     [void]$depths.Add($atlas.RuinLayer)
     foreach ($portal in $atlas.RuinPortals) { [void]$directions.Add($portal.Direction.ToString()) }
     $passages[$room] = [int[]]@($atlas.RuinPortals | ForEach-Object { $_.TargetRoom })

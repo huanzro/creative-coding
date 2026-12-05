@@ -160,6 +160,8 @@ B · 星纹正在展开|B · Star pattern growing
 去终点|Finish
 收起地图|Close map
 迷宫地图|Maze map
+A · 同意交换|A · Accept the trade
+B · 拒绝交换|B · Decline the trade
 根渠迷宫|Rootwork maze
 隐藏路线|Hide route
 指路到出口|Show route to exit

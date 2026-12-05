@@ -33,10 +33,13 @@ namespace Echoes
         private readonly struct RuinConnectorView
         {
             public readonly Transform Entrance, Interior;
-            public RuinConnectorView(Transform entrance, Transform interior)
+            public readonly GuideSign LootGuide;
+
+            public RuinConnectorView(Transform entrance, Transform interior, GuideSign lootGuide)
             {
                 Entrance=entrance;
                 Interior=interior;
+                LootGuide=lootGuide;
             }
         }
 
@@ -161,7 +164,11 @@ namespace Echoes
                     bool showMouth=j.RuinRetryState==RuinRetryPhase.Inactive &&
                         (destination || source && (!inside || selected) || selectedLanding);
                     branch.Value.Entrance.gameObject.SetActive(showMouth);
-                    branch.Value.Interior.gameObject.SetActive(showMouth && (selected && lining || selectedLanding));
+                    bool showInterior=showMouth && (selected && lining || selectedLanding);
+                    branch.Value.Interior.gameObject.SetActive(showInterior);
+                    if (showInterior)
+                        SetGuideCopy(branch.Value.LootGuide, EchoesLocale.T("沿途收集物品\n留意发光的宝箱",
+                            "Collect items along the way\nWatch for glowing chests"));
                 }
             }
         }
@@ -549,7 +556,12 @@ namespace Echoes
             RuinPiece("Curved structural bore",innerWall.Finish("Bending passage interior"),tunnelStone,innerRoot);
             var lines=RuinPiece("Passage ribs",innerTrim.Finish("Transfer inlay"),glow,innerRoot).GetComponent<MeshRenderer>();
             Light(lines,Color.white,.81f);
-            return new RuinConnectorView(mouthRoot,innerRoot);
+            var guide = BuildGuideSign("Passage collection guide", new Vector2(2.15f,1.03f), panelY:0,
+                parent:innerRoot, ownedMeshes:ruinSpatialMeshes);
+            var guideFrame = path.Frame(.68f);
+            guide.Root.localPosition=guideFrame.Section(-1.54f,.87f);
+            guide.Root.localRotation=guideFrame.Rotation;
+            return new RuinConnectorView(mouthRoot,innerRoot,guide);
         }
 
         private static Vector2 RuinConnectorRadius(float t,Vector2 mouth,Vector2 passage)

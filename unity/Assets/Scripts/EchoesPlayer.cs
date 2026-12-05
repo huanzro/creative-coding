@@ -362,8 +362,8 @@ namespace Echoes
 #endif
                 return;
             }
-            if (!settings && !characterOnly && journey.ForestMazeActive)
-                DrawMazeMapControls();
+            if (!settings && !characterOnly && journey.ForestMazeActive && mazePreviewRemaining > 0)
+                DrawMazePreview();
             if (Application.platform == RuntimePlatform.WebGLPlayer) return;
             if (journey.IsOpening && !settings)
             {
@@ -394,6 +394,11 @@ namespace Echoes
 
         private void DrawSettings(GUIStyle label, GUIStyle button)
         {
+            if (mazeMapOpen && journey.ForestMazeActive)
+            {
+                DrawMazeSettings(button);
+                return;
+            }
             if (forestDebugSettings)
             {
                 DrawForestDebugSettings(label, button);
@@ -478,6 +483,8 @@ namespace Echoes
                 PlayerPrefs.SetInt(LanguageKey, EchoesLocale.English ? 1 : 0);
                 PlayerPrefs.Save();
             }
+            if (journey.ForestMazeActive && LocaleGui.Button(new Rect(218, 539, 191, 27),
+                EchoesLocale.T("迷宫地图 · F2", "Maze map · F2"), button)) mazeMapOpen = true;
             if (journey.InStars)
             {
                 LocaleGui.Label(new Rect(20, 352, 285, 26), "星海飞行", label);

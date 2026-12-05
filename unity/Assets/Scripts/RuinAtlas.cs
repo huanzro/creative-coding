@@ -95,8 +95,10 @@ namespace Echoes
         private const float ArrivalPlinthDepth = 2.65f;
         internal const int ExitRoom = 9;
 
-        internal const float GalleryLengthMultiplier = 4f;
+        internal const float PreviousGalleryLengthMultiplier = 4f;
+        internal const float GalleryLengthMultiplier = PreviousGalleryLengthMultiplier * (4f / 7f);
         internal const int PreviousExitLength = 51;
+        internal const float ExitLength = PreviousExitLength * GalleryLengthMultiplier;
         internal const float ConnectorLengthMultiplier = .5f;
 
         internal static float PreviousGalleryScale(int room) => room == 0 || room == ExitRoom ? 1f : .25f;

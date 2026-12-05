@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Echoes
 {
-    internal enum MazeMapCommand { None, Toggle, Route }
+    internal enum MazeMapCommand { None, ClosePreview, Route }
 
     public sealed partial class EchoesView
     {
@@ -72,30 +72,35 @@ namespace Echoes
             LocaleGui.Label(new Rect(at.x - 41, at.y + 24, 82, 23), destination, guideLabel);
         }
 
-        internal MazeMapCommand DrawMazeMap(Journey journey, bool open, bool showRoute, float previewRemaining)
+        internal MazeMapCommand DrawMazePreview(Journey journey, bool showRoute, float previewRemaining)
+        {
+            Matrix4x4 matrix = BeginFrame(StageViewport);
+            var command = DrawMazeMap(journey, new Rect(822, 74, 429, 564), showRoute, previewRemaining);
+            EndFrame(matrix);
+            return command;
+        }
+
+        internal bool DrawMazeMapSettings(Journey journey, bool showRoute) =>
+            DrawMazeMap(journey, new Rect(20, 47, 429, 516), showRoute, 0) == MazeMapCommand.Route;
+
+        private MazeMapCommand DrawMazeMap(Journey journey, Rect panel, bool showRoute, float previewRemaining)
         {
             PrepareInterface();
-            Matrix4x4 matrix = BeginFrame(StageViewport);
+            PrepareMazeMap(journey.ForestMaze);
             var command = MazeMapCommand.None;
             bool preview = previewRemaining > 0;
-            string toggle = EchoesLocale.Text(open || preview ? "收起地图" : "迷宫地图");
-            if (Application.platform != RuntimePlatform.WebGLPlayer) toggle += " · F2";
-            if (LocaleGui.Button(new Rect(894, 27, 153, 36), toggle, button))
-                command = MazeMapCommand.Toggle;
-
-            if (open || preview)
-            {
-                PrepareMazeMap(journey.ForestMaze);
-                Paint(new Rect(822, 74, 429, 564), MapInk);
-                LocaleGui.Label(new Rect(840, 86, 201, 30), "根渠迷宫", mapTitle);
-                if (LocaleGui.Button(new Rect(1135, 87, 98, 28), showRoute ? "隐藏路线" : "指路到出口", button))
-                    command = MazeMapCommand.Route;
-                string legend = preview ? EchoesLocale.T($"地图预览仅显示 10 秒 · 剩余 {Mathf.CeilToInt(previewRemaining)} 秒",
-                    $"10-second map preview · {Mathf.CeilToInt(previewRemaining)} s left") : "青色箭头是你 · 虚线是上下层坡道";
-                LocaleGui.Label(new Rect(840, 116, 388, 23), legend, mapLabel);
-                DrawMazeFloors(journey, showRoute);
-            }
-            EndFrame(matrix);
+            GUI.BeginGroup(panel);
+            Paint(new Rect(0, 0, panel.width, panel.height), MapInk);
+            LocaleGui.Label(new Rect(18, 12, 154, 30), "根渠迷宫", mapTitle);
+            if (preview && LocaleGui.Button(new Rect(176, 13, 88, 28), "收起地图", button))
+                command = MazeMapCommand.ClosePreview;
+            if (LocaleGui.Button(new Rect(271, 13, 142, 28), showRoute ? "隐藏路线" : "指路到出口", button))
+                command = MazeMapCommand.Route;
+            string legend = preview ? EchoesLocale.T($"地图预览仅显示 10 秒 · 剩余 {Mathf.CeilToInt(previewRemaining)} 秒",
+                $"10-second map preview · {Mathf.CeilToInt(previewRemaining)} s left") : "青色箭头是你 · 虚线是上下层坡道";
+            LocaleGui.Label(new Rect(18, 42, 388, 23), legend, mapLabel);
+            DrawMazeFloors(journey, showRoute);
+            GUI.EndGroup();
             return command;
         }
 
@@ -140,7 +145,7 @@ namespace Echoes
 
             for (int floor = 0; floor < mazeMapBounds.Length; floor++)
             {
-                var tile = new Rect(839, 145 + floor * 130, 395, 121);
+                var tile = new Rect(17, 71 + floor * 130, 395, 121);
                 bool currentFloor = floor == playerFloor;
                 Color surface = currentFloor ? new Color(.092f,.18f,.194f) : new Color(.062f,.13f,.139f);
                 Paint(tile, surface);
@@ -159,12 +164,13 @@ namespace Echoes
             }
 
             bool atExit = journey.ForestMazeNode == maze.RootChamber;
+            var details = new Rect(18, 459, 392, 57);
             if (atExit)
-                LocaleGui.Label(new Rect(840, 537, 392, 75), "已到古根空地。找两处高低不同的光位，靠近后张手持续发声，让两处都亮起来。", mapLabel);
+                LocaleGui.Label(details, "已到古根空地。找两处高低不同的光位，靠近后张手持续发声，让两处都亮起来。", mapLabel);
             else if (route != null)
-                LocaleGui.Label(new Rect(840, 537, 392, 75), MazeRouteInstruction(journey, current, route, remaining), mapLabel);
+                LocaleGui.Label(details, MazeRouteInstruction(journey, current, route, remaining), mapLabel);
             else
-                LocaleGui.Label(new Rect(840, 537, 392, 75), "出口在三层古根空地。到达后，请给上下两处种光。", mapLabel);
+                LocaleGui.Label(details, "出口在三层古根空地。到达后，请给上下两处种光。", mapLabel);
         }
 
         private void DrawMazeMapEdge(ForestMazeEdge edge, ForestMaze maze, int from, int target, int floor, Rect bounds, int[] route)
