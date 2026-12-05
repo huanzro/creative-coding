@@ -104,9 +104,11 @@ namespace Echoes
                 ? (RuinRetryRecordKind)checkpoint.ruinRetryRecord : RuinRetryRecordKind.None;
             ruinRetryLastLane = Math.Sign(checkpoint.ruinRetryLastLane);
             RuinRetryAttempts = Math.Max(0, checkpoint.ruinRetryAttempts);
-            const float expandedExitLength = RuinAtlas.PreviousExitLength * RuinAtlas.PreviousGalleryLengthMultiplier;
+            const float expandedExitLength = RuinAtlas.PreviousExitLength * RuinAtlas.GalleryLengthMultiplier;
+            const float shortenedExitLength = expandedExitLength * (4f / 7f);
             ruinRetryWall = checkpoint.ruinRetryWall && (checkpoint.ruinRetryDepth == RuinAtlas.PreviousExitLength ||
-                checkpoint.ruinRetryDepth == expandedExitLength || Math.Abs(checkpoint.ruinRetryDepth - RuinAtlas.ExitLength) < .001f);
+                checkpoint.ruinRetryDepth == expandedExitLength || Math.Abs(checkpoint.ruinRetryDepth - shortenedExitLength) < .001f ||
+                Math.Abs(checkpoint.ruinRetryDepth - RuinAtlas.ExitLength) < .001f);
             RuinRetryWallDepth = ruinRetryWall ? RuinAtlas.ExitLength : 0;
             RuinRetryOutcome = (uint)checkpoint.ruinRetryOutcome <= (uint)RuinRetryResolution.Kept
                 ? (RuinRetryResolution)checkpoint.ruinRetryOutcome : RuinRetryResolution.None;
@@ -158,7 +160,7 @@ namespace Echoes
         {
             if (ruinRoomId == RuinAtlas.ExitRoom || ruinWallPassages != RuinWallPassagesRequired - 1 ||
                 RuinExitPortalRoom == ruinRoomId) return;
-            // The selected entrance extends seamlessly into the full-length terminal gallery.
+            // The selected entrance extends seamlessly into the terminal gallery.
             foreach (RuinPortal portal in CurrentRuinRoom.Portals)
                 portal.TargetRoom = RuinAtlas.ExitRoom;
             RuinExitPortalRoom = ruinRoomId;

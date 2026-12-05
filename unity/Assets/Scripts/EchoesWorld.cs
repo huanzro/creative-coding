@@ -50,6 +50,7 @@ namespace Echoes
             new Color(.13f,.231f,.255f), new Color(.055f,.095f,.162f), new Color(.262f,.254f,.201f)
         };
         private static readonly Vector2 StarActorViewport = new Vector2(.5f,.56f);
+        private static readonly Vector2 OffscreenActor = new Vector2(-2,-2);
         private const float StarActorBody=142;
         private static readonly float StarActorScale=StarActorBody*SpiritRig.HeightScale/720 *
             (StarInkSpace.PerformerDepth*Mathf.Tan(StarInkSpace.FieldOfView*.5f*Mathf.Deg2Rad))/
@@ -117,6 +118,7 @@ namespace Echoes
             bool framework=ruins && WorldSet.IsRuinFramework(ruinEnding);
             bool detached=framework && WorldSet.IsRuinDetached(journey);
             bool ruinExit=framework && WorldSet.IsRuinExit(ruinEnding);
+            bool inspecting=ruinEnding==RuinRetryPhase.Survey || ruinEnding==RuinRetryPhase.Arrival;
             if(ruins && journey.Phase==Stage.RuinExplore && lastPhase==Stage.RuinTransfer &&
                 lastRuinPortal?.TargetRoom==journey.RuinRoomId)
             {
@@ -205,10 +207,18 @@ namespace Echoes
             Vector3 scarletAt=opening ? camera.ViewportToWorldPoint(new Vector3(scarlet.x,1-scarlet.y,depth-.17f)) : Vector3.zero;
             if(!writing)
             {
-                FramePerformer(actorAt);
+                // Let the inspection camera look off the platform. Ease the stage framing at each end.
+                float framing = ruinEnding switch
+                {
+                    RuinRetryPhase.Survey => 1 - OpeningStoryboard.Ease(0,.40f,journey.Age),
+                    RuinRetryPhase.Arrival => OpeningStoryboard.Ease(1.18f,1.68f,journey.Age),
+                    _ => 1
+                };
+                if (framing > 0) FramePerformer(actorAt,framing);
                 Vector3 framed=camera.WorldToViewportPoint(actorAt);
                 if(!spatial && framed.z>camera.nearClipPlane) body*=depth/framed.z;
-                screen=framed.z>camera.nearClipPlane ? new Vector2(framed.x,1-framed.y) : new Vector2(.5f,.5f);
+                screen=framed.z>camera.nearClipPlane ? new Vector2(framed.x,1-framed.y) :
+                    inspecting ? OffscreenActor : new Vector2(.5f,.5f);
                 depth=framed.z;
             }
             Vector3 key=LightScene(journey,frame,period,time,opening);
@@ -289,8 +299,14 @@ namespace Echoes
                 lens.SetVector("_Lens",new Vector4(fade,opening?1:.25f,0,0));
                 Vector2 center = new Vector2(Mathf.Clamp01(screen.x), 1-Mathf.Clamp01(screen.y));
                 float core = ProjectionLighting.CoreRadius(body);
+                float gradient = projectionGradient ? 1 : 0;
+                if (inspecting)
+                {
+                    float edge = Mathf.Max(Mathf.Abs(screen.x-.5f),Mathf.Abs(screen.y-.5f));
+                    gradient *= 1 - OpeningStoryboard.Ease(.50f,.75f,edge);
+                }
                 lens.SetVector(ProjectionProfile, new Vector4(center.x,center.y,core,ProjectionLighting.Spread(falloff)));
-                lens.SetVector(ProjectionGrade, new Vector4(brightness,projectionGradient ? 1 : 0,ProjectionLighting.CenterGain(falloff),camera.aspect));
+                lens.SetVector(ProjectionGrade, new Vector4(brightness,gradient,ProjectionLighting.CenterGain(falloff),camera.aspect));
                 lens.SetFloat(BackgroundBrightness,backgroundBrightness);
                 lens.SetFloat(GradeWayfinding,forest || ruins ? 1 : 0);
                 RenderTexture before=RenderTexture.active;
@@ -312,7 +328,7 @@ namespace Echoes
             return .5f+Mathf.Sign(delta)*(free+(edge-free)*(1-Mathf.Exp(-(distance-free)/(edge-free))));
         }
 
-        private void FramePerformer(Vector3 anchor)
+        private void FramePerformer(Vector3 anchor,float weight)
         {
             Vector3 point=camera.WorldToViewportPoint(anchor);
             if(point.z<=camera.nearClipPlane) return;
@@ -320,7 +336,9 @@ namespace Echoes
             Vector2 framed=CentrePerformer(before);
             if((framed-before).sqrMagnitude<.00000001f) return;
             Vector3 from=camera.ViewportToWorldPoint(new Vector3(framed.x,1-framed.y,point.z))-camera.transform.position;
-            camera.transform.rotation=Quaternion.FromToRotation(from,anchor-camera.transform.position)*camera.transform.rotation;
+            Quaternion correction=Quaternion.FromToRotation(from,anchor-camera.transform.position);
+            if (weight<1) correction=Quaternion.Slerp(Quaternion.identity,correction,weight);
+            camera.transform.rotation=correction*camera.transform.rotation;
         }
 
         private static void CentreStarWriter(StarInkFrame frame,SpiritRig spirit)
@@ -378,10 +396,12 @@ namespace Echoes
                 else
                 {
                     float recenter=OpeningStoryboard.Ease(0,1.16f,age);
+                    var landingTarget=new Vector3(1.11f,2.44f,5.0f);
+                    Vector3 hallSight=landingTarget-atLocal;
                     atLocal=Vector3.Lerp(overview,atLocal,recenter);
                     float overhead=OpeningStoryboard.Window(age,.82f,1.40f,1.84f,3.30f);
-                    var landingSight=new Vector3(1.11f,2.44f+overhead*4.35f,5.0f)-atLocal;
-                    towards=Vector3.Slerp(look,landingSight,recenter);
+                    Vector3 landingSight=landingTarget+Vector3.up*(overhead*4.35f)-atLocal;
+                    towards=RuinSurveyReturnLook(look,journey.RuinLookYaw,landingSight,hallSight,recenter);
                 }
             }
             else if (WorldSet.IsRuinExit(phase))
@@ -404,6 +424,19 @@ namespace Echoes
             }
             at=origin+rotation*atLocal;
             focus=at+rotation*towards;
+        }
+
+        private static Vector3 RuinSurveyReturnLook(Vector3 look,float surveyYaw,Vector3 landingSight,Vector3 hallSight,float blend)
+        {
+            // Choose the turn from the final hall bearing so the dolly cannot reverse it mid-shot.
+            float hallYaw=Mathf.Atan2(hallSight.x,hallSight.z)*Mathf.Rad2Deg;
+            float landingYaw=Mathf.Atan2(landingSight.x,landingSight.z)*Mathf.Rad2Deg;
+            float yaw=surveyYaw+blend*(Mathf.DeltaAngle(surveyYaw,hallYaw)+Mathf.DeltaAngle(hallYaw,landingYaw));
+            // Blend pitch separately to keep the horizon upright when returning from a rear view.
+            float startPitch=Mathf.Asin(look.y/look.magnitude);
+            float endPitch=Mathf.Asin(landingSight.y/landingSight.magnitude);
+            float pitch=Mathf.Lerp(startPitch,endPitch,blend)*Mathf.Rad2Deg;
+            return Quaternion.Euler(-pitch,yaw,0)*Vector3.forward*Mathf.Lerp(look.magnitude,landingSight.magnitude,blend);
         }
 
         private RuinRouteFrame RuinActor(Journey journey,SpiritFrame frame)

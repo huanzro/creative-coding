@@ -95,13 +95,14 @@ namespace Echoes
         private const float ArrivalPlinthDepth = 2.65f;
         internal const int ExitRoom = 9;
 
-        internal const float PreviousGalleryLengthMultiplier = 4f;
-        internal const float GalleryLengthMultiplier = PreviousGalleryLengthMultiplier * (4f / 7f);
+        internal const float GalleryLengthMultiplier = 4f;
+        private const float ExitGalleryLengthMultiplier = GalleryLengthMultiplier * (2f / 5f);
         internal const int PreviousExitLength = 51;
-        internal const float ExitLength = PreviousExitLength * GalleryLengthMultiplier;
+        internal const float ExitLength = PreviousExitLength * ExitGalleryLengthMultiplier;
         internal const float ConnectorLengthMultiplier = .5f;
 
         internal static float PreviousGalleryScale(int room) => room == 0 || room == ExitRoom ? 1f : .25f;
+        internal static float GalleryStretch(int room) => room == ExitRoom ? ExitGalleryLengthMultiplier : GalleryLengthMultiplier;
 
         private static readonly RuinObjectKind[] AdditionalFinds =
         {
@@ -248,7 +249,7 @@ namespace Echoes
                 objects[3] = new RuinObject(roomId * ObjectSlots + 3, chestDepth, chestHeight, chestLane,
                     RuinObjectKind.Chest, room.chest);
                 PlaceRuinCaches(seed, roomId, room.length, portals, objects);
-                float scale = PreviousGalleryScale(roomId) * GalleryLengthMultiplier;
+                float scale = PreviousGalleryScale(roomId) * GalleryStretch(roomId);
                 if (scale != 1)
                 {
                     for (int i = 0; i < portals.Length; i++)

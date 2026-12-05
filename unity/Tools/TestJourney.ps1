@@ -199,7 +199,7 @@ foreach ($nextRoom in 1,11,12,3,13,14,5,8,10) {
     Assert ($game.RuinWallPassages -eq $crossed) 'A finished transfer counts once.'
     if ($game.RuinWallPassages -eq $game.RuinWallPassagesRequired) { break }
 }
-$exitLength = 204 * (4 / 7)
+$exitLength = 204 * (2 / 5)
 Assert ($game.RuinWallPassagesRequired -in 6..9 -and $game.RuinWallPassages -eq $game.RuinWallPassagesRequired -and
     $game.Phase -eq 'RuinExplore' -and $game.RuinRoomId -eq 9 -and [Math]::Abs($game.RuinRoomLength - $exitLength) -lt .001) 'The sixth through ninth transfer enters the shortened terminal gallery without skipping to its end.'
 $queued = [Echoes.Journey]::new(13)
@@ -226,10 +226,10 @@ Assert ($game.RuinRetryState -eq 'Survey') 'Crossing the wall reveals the archiv
 $choiceSave = $game.Checkpoint
 $legacyWall = [Echoes.Journey]::new(17)
 $legacyWallSave = $game.Checkpoint
-foreach ($savedWallDepth in 51,204) {
+foreach ($savedWallDepth in 51,204,(204 * (4 / 7))) {
     $legacyWallSave.ruinRetryDepth = $savedWallDepth
     Assert ($legacyWall.Restore($legacyWallSave) -and $legacyWall.RuinRetryState -eq 'Gate' -and
-        [Math]::Abs($legacyWall.RuinRetryWallDepth - $exitLength) -lt .001) 'Both earlier wall depths resume at the new terminal depth.'
+        [Math]::Abs($legacyWall.RuinRetryWallDepth - $exitLength) -lt .001) 'Earlier wall depths resume at the new terminal depth.'
 }
 $refused = [Echoes.Journey]::new(17)
 Assert ($refused.Restore($choiceSave) -and $refused.RuinRetryState -eq 'Gate') 'Restoring at the wall restarts the entrance without reopening the old replay.'
@@ -740,7 +740,7 @@ Assert ($ceilingRoute.RuinLayer -eq 1) 'A ceiling branch leads to an independent
 $earlyUpper = [Echoes.Journey]::new(92)
 $earlyUpper.SelectChapter(1)
 $earlyGate = $earlyUpper.RuinPortals | Where-Object Id -eq 80
-Assert ($earlyGate -and $earlyGate.Direction -eq 'Upper' -and [Math]::Abs($earlyGate.Depth - 29 * (4 / 7)) -lt .001 -and !$earlyGate.Hidden) 'The first hall has a visible upper route before the main junctions.'
+Assert ($earlyGate -and $earlyGate.Direction -eq 'Upper' -and $earlyGate.Depth -eq 29 -and !$earlyGate.Hidden) 'The first hall has a visible upper route before the main junctions.'
 FlyRuin $earlyUpper ($earlyGate.Depth - 1.75) 0 0
 Pose $earlyUpper Fist .21 0
 Pose $earlyUpper Open 1.18 0
@@ -802,7 +802,8 @@ $previousLengths = @(192,40,44,46,50,43,42,49,45,204,40,27,30,29,31,32)
 for ($room=0; $room -lt 16; $room++) {
     $atlasSave.ruinRoom = $room
     Assert ($atlas.Restore($atlasSave)) 'Each authored room is valid as a saved starting threshold.'
-    Assert ([Math]::Abs($atlas.RuinRoomLength - $previousLengths[$room] * (4 / 7)) -lt .001) 'Each gallery is four sevenths of its previous length.'
+    $expectedLength = if ($room -eq 9) { $exitLength } else { $previousLengths[$room] }
+    Assert ([Math]::Abs($atlas.RuinRoomLength - $expectedLength) -lt .001) 'Only the final gallery is shortened, to two fifths of its original length.'
     [void]$depths.Add($atlas.RuinLayer)
     foreach ($portal in $atlas.RuinPortals) { [void]$directions.Add($portal.Direction.ToString()) }
     $passages[$room] = [int[]]@($atlas.RuinPortals | ForEach-Object { $_.TargetRoom })

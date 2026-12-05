@@ -58,16 +58,16 @@ namespace Echoes
         {
             var route = Routes[room];
             if (route == null || route.LogicalLength != length)
-                Routes[room] = route = new GalleryRoute(room,length,RuinAtlas.GalleryLengthMultiplier);
+                Routes[room] = route = new GalleryRoute(room,length,RuinAtlas.GalleryStretch(room),RuinAtlas.GalleryLengthMultiplier);
             return route;
         }
 
         internal static RuinRouteFrame PreviousFrame(int room, float length, float depth)
         {
-            float scale = RuinAtlas.GalleryLengthMultiplier;
+            float scale = RuinAtlas.GalleryStretch(room);
             var route = PreviousRoutes[room];
             if (route == null || route.LogicalLength != length / scale)
-                PreviousRoutes[room] = route = new GalleryRoute(room, length / scale, 1);
+                PreviousRoutes[room] = route = new GalleryRoute(room,length / scale,1,1);
             return route.Frame(depth / scale);
         }
 
@@ -80,11 +80,11 @@ namespace Echoes
             public float LogicalLength { get; }
             public float Metres { get; }
 
-            public GalleryRoute(int room,float length,float stretch)
+            public GalleryRoute(int room,float length,float stretch,float districtScale)
             {
                 LogicalLength = length;
                 int cell = Cells[room];
-                centre = new Vector3((cell%3-1)*Cell*stretch,Elevations[room]*14.2f,(cell/3-1)*Cell*stretch);
+                centre = new Vector3((cell%3-1)*Cell*districtScale,Elevations[room]*14.2f,(cell/3-1)*Cell*districtScale);
                 heading = Quaternion.Euler(0,Heading[room],0);
                 gradePhase = room * 1.13f;
                 Vector2[] plan = Plans[room % Plans.Length];
@@ -552,7 +552,7 @@ namespace Echoes
         {
             if (previousNarrowLength > 0) return previousNarrowLength;
             var mouth = RuinTrack.PreviousFrame(source, sourceLength, sourceMouthDepth);
-            var arrival = RuinTrack.PreviousFrame(target, targetLength, ArrivalDepth * RuinAtlas.GalleryLengthMultiplier);
+            var arrival = RuinTrack.PreviousFrame(target, targetLength, ArrivalDepth * RuinAtlas.GalleryStretch(target));
             Vector3 entrance = mouth.Point(opening.x, opening.y);
             var (bore, curve, detour) = FitConnector(entrance, RuinTrack.PortalForward(mouth, portal), arrival, portal.Direction);
             previousNarrowLength = Vector3.Distance(entrance, bore);
