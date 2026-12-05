@@ -22,12 +22,20 @@ Shader "Hidden/Echoes/WorldLens"
             float4 _ProjectionProfile;
             float4 _ProjectionGrade;
             float _BackgroundBrightness;
+            float _GradeWayfinding;
+
+            float sceneryCoverage(float alpha)
+            {
+                return lerp(saturate(alpha),saturate(alpha*2),_GradeWayfinding);
+            }
 
             float3 highlights(float2 uv)
             {
                 float4 tap=tex2D(_MainTex,uv);
-                float3 value=tap.rgb*lerp(1,_BackgroundBrightness,saturate(tap.a));
-                return max(0,value-.58) * smoothstep(.58,1.18,max(value.r,max(value.g,value.b)));
+                // Scene alpha is 0 for the performer, .5 for wayfinding and its lettering, and 1 for other scenery.
+                float guide=_GradeWayfinding * step(.25,tap.a)*step(tap.a,.75);
+                float3 value=tap.rgb*lerp(1,_BackgroundBrightness,sceneryCoverage(tap.a));
+                return max(0,value-.58) * smoothstep(.58,1.18,max(value.r,max(value.g,value.b))) * (1-guide);
             }
             float4 frag(v2f_img i):SV_Target
             {
@@ -50,7 +58,7 @@ Shader "Hidden/Echoes/WorldLens"
                 float2 fromActor=(uv-_ProjectionProfile.xy)*float2(_ProjectionGrade.w,1);
                 float edge=smoothstep(_ProjectionProfile.z,_ProjectionProfile.z+_ProjectionProfile.w,length(fromActor));
                 // Performers write zero coverage and keep their own level over the graded scenery.
-                float coverage=saturate(scene.a);
+                float coverage=sceneryCoverage(scene.a);
                 float radial=lerp(1,lerp(_ProjectionGrade.z,1,edge),_ProjectionGrade.y*coverage);
                 float backdrop=lerp(1,_BackgroundBrightness,coverage);
                 return float4(saturate(color*exposure*radial*backdrop*_Lens.x),1);

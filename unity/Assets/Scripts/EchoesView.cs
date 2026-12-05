@@ -23,7 +23,7 @@ namespace Echoes
         private float lastTime;
         private float verticalPan;
         private int lastChapter = -1;
-        private GUIStyle title, body, button;
+        private GUIStyle title, body, button, stageTitle, stageBody;
         private Font interfaceFont;
         private static bool projectionColors;
         public int TimeOfDay { get; set; }
@@ -449,8 +449,8 @@ namespace Echoes
             if (!ruinEnding)
             {
                 Paint(new Rect(26, 22, 689, 100), new Color(.02f, .05f, .09f, .85f));
-                LocaleGui.Label(new Rect(44, 30, 630, 39), heading, title);
-                LocaleGui.Label(new Rect(44, 74, 650, 41), message, body);
+                DrawStageText(new Rect(44, 30, 630, 40), heading, stageTitle);
+                DrawStageText(new Rect(44, 73, 650, 48), message, stageBody);
             }
             Paint(new Rect(26, 650, 1228, 50), new Color(.02f, .05f, .09f, .86f));
             bool enabled = GUI.enabled;
@@ -494,26 +494,14 @@ namespace Echoes
             Matrix4x4 matrix = BeginFrame(StageViewport);
             if (!ending)
             {
-                DrawStageText(new Rect(40, 26, 675, 36), heading, title);
-                DrawStageText(new Rect(40, 65, 710, 55), message, body);
+                DrawStageText(new Rect(40, 26, 675, 40), heading, stageTitle);
+                DrawStageText(new Rect(40, 68, 790, 54), message, stageBody);
             }
             string hint = survey ? "松开空格仰视 · Z 发声俯视" : maze ? "A/B 转向 · 松开空格走 · 按住停" :
                 stars ? "按住鼠标引导光迹 · Z / X 加速" : "空格握拳 · 松开张手 · Z轻声 · X加速";
             string energy = EchoesLocale.T("声音能量", "Voice energy") + $" {Mathf.Clamp01(voice):P0}";
-            DrawStageText(new Rect(40, ending ? 30 : 123, 880, 29), EchoesLocale.Text(hint) + "  ·  " + energy, body);
+            DrawStageText(new Rect(40, ending ? 30 : 123, 880, 29), EchoesLocale.Text(hint) + "  ·  " + energy, stageBody);
             EndFrame(matrix);
-        }
-
-        private static void DrawStageText(Rect area, string text, GUIStyle style, Color? tint = null)
-        {
-            Color color = GUI.contentColor;
-            Rect shadow = area;
-            shadow.position += new Vector2(1.5f, 1.5f);
-            GUI.contentColor = new Color(.15f, .15f, .15f, .97f);
-            GUI.Label(shadow, text, style);
-            GUI.contentColor = tint ?? color;
-            GUI.Label(area, text, style);
-            GUI.contentColor = color;
         }
 
         internal void DrawEditorOperator(Rect viewport, ref Vector2 scroll, string left, string right, bool allowTouch,
@@ -556,6 +544,14 @@ namespace Echoes
         }
 #endif
 
+        private static void DrawStageText(Rect area, string text, GUIStyle style, Color? tint = null)
+        {
+            Color color = GUI.contentColor;
+            GUI.contentColor = tint ?? Color.white;
+            LocaleGui.Label(area, text, style);
+            GUI.contentColor = color;
+        }
+
         private void PrepareInterface()
         {
             if (title != null) return;
@@ -563,6 +559,9 @@ namespace Echoes
             title = new GUIStyle(GUI.skin.label) { font = interfaceFont, fontSize = 27 };
             body = new GUIStyle(GUI.skin.label) { font = interfaceFont, fontSize = 17, wordWrap = true };
             button = new GUIStyle(GUI.skin.button) { font = interfaceFont, fontSize = 16 };
+            stageTitle = new GUIStyle(title) { fontSize = title.fontSize + 2 };
+            stageBody = new GUIStyle(body) { fontSize = body.fontSize + 2 };
+            stageTitle.normal.textColor = stageBody.normal.textColor = Color.white;
         }
 
         internal void DrawFinaleSettings(Action<GUIStyle, GUIStyle> settings, Action close)

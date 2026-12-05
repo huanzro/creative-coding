@@ -78,7 +78,7 @@ namespace Echoes
             Matrix4x4 matrix = BeginFrame(StageViewport);
             var command = MazeMapCommand.None;
             bool preview = previewRemaining > 0;
-            string toggle = open || preview ? "收起地图" : "迷宫地图";
+            string toggle = EchoesLocale.Text(open || preview ? "收起地图" : "迷宫地图");
             if (Application.platform != RuntimePlatform.WebGLPlayer) toggle += " · F2";
             if (LocaleGui.Button(new Rect(894, 27, 153, 36), toggle, button))
                 command = MazeMapCommand.Toggle;

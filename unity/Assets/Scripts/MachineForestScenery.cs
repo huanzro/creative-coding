@@ -39,7 +39,7 @@ namespace Echoes
         private MeshRenderer poolFilm, poolRippleLight, heartGlow, heartSeatLight;
         private readonly MeshRenderer[] pressSparks = new MeshRenderer[12];
         private readonly MeshRenderer[] doorwayNodes = new MeshRenderer[6];
-        private Material machineGlass, machineSign, machinePool;
+        private Material machineGlass, machinePool;
         private Mesh machineBar, machineSphere, machineRobotShell;
         private readonly Recycler[] recyclers = new Recycler[9];
         private readonly Prediction[] predictions = new Prediction[15];
@@ -230,9 +230,6 @@ namespace Echoes
             if (glassShader != null)
             {
                 machineGlass = new Material(glassShader) { name = "Tinted neural glass" };
-                machineSign = new Material(glassShader) { name = "Painted entrance plaque" };
-                machineSign.SetFloat("_Sign",1);
-                machineSign.SetTexture("_MainTex",Resources.Load<Texture2D>("EchoesMachineSign"));
                 machinePool = new Material(glassShader) { name = "Mirror-data liquid" };
                 machinePool.SetFloat("_Pool",1);
                 machinePool.SetFloat("_Opacity",.64f);
@@ -362,24 +359,17 @@ namespace Echoes
                 threshold[door]=MachinePart("Tilting portal sill",sill,stone,machineRoute);
             }
 
-            Vector3 signAt = MachinePoint(DoorDepth-2.85f,3.90f,1.28f);
-            slabs.Box(signAt+Vector3.down*.73f,new Vector3(.14f,1.55f,.18f),Quaternion.identity,Bronze);
-            slabs.Box(signAt,new Vector3(1.58f,.62f,.135f),Quaternion.identity,Coal);
+            const float signHeight = 1.78f;
+            Vector3 signAt = MachinePoint(DoorDepth-2.85f,-3.05f,signHeight);
+            var signSize = new Vector2(1.88f,.62f);
+            slabs.Box(signAt+Vector3.down*(signHeight*.5f),new Vector3(.14f,signHeight+.05f,.18f),Quaternion.identity,Bronze);
+            slabs.Box(signAt,new Vector3(signSize.x,signSize.y,.135f),Quaternion.identity,Coal);
             for (int i=0;i<4;i++)
-                slabs.Rock(signAt+new Vector3((i%2*2-1)*.71f,(i/2*2-1)*.24f,-.076f),
+                slabs.Rock(signAt+new Vector3((i%2*2-1)*(signSize.x*.5f-.08f),(i/2*2-1)*.24f,-.076f),
                     new Vector3(.048f,.038f,.023f),Bronze,i,3,6,.10f);
-            if (machineSign != null)
-            {
-                var signMesh = new Mesh { name = "Choose one engraving" };
-                signMesh.vertices = new[]{new Vector3(-.73f,-.24f,0),new Vector3(-.73f,.24f,0),
-                    new Vector3(.73f,.24f,0),new Vector3(.73f,-.24f,0)};
-                signMesh.uv = new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right};
-                signMesh.colors = new[]{Color.white,Color.white,Color.white,Color.white};
-                signMesh.triangles = new[]{0,1,2,0,2,3};
-                signMesh.RecalculateNormals();
-                meshes.Add(signMesh);
-                Piece("选择一个",signMesh,machineSign,machineRoute,signAt+Vector3.back*.080f);
-            }
+            var sign = Group("Machine door nameplate",machineRoute);
+            sign.localPosition = signAt;
+            machineDoorNameplate = BuildGuideLettering(sign,signSize,Vector3.back*.108f);
             MachinePart("Three equally weighted doorframes",slabs,stone,machineRoute);
             MachinePart("Recessed entrance lines",seam,glow,machineRoute);
         }
@@ -1348,7 +1338,6 @@ namespace Echoes
         {
             if (machineGlass!=null) Object.Destroy(machineGlass);
             if (machinePool!=null) Object.Destroy(machinePool);
-            if (machineSign!=null) Object.Destroy(machineSign);
         }
     }
 }

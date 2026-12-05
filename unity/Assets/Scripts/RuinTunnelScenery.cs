@@ -438,7 +438,7 @@ namespace Echoes
             for (int s=-1;s<=1;s+=2)
                 RuinBar(letters,new Vector3(s*.51f,-.19f,-.131f),new Vector3(s*1.14f,-.19f,-.131f),.018f,.015f,metal);
             var glowText=RuinPiece("find yourself",letters.Finish("find yourself"),glow,marker);
-            Light(glowText.GetComponent<MeshRenderer>(),Color.white,1.05f);
+            Light(glowText.GetComponent<MeshRenderer>(),Color.white,.40f,excludeBloom:true);
             return marker;
         }
 

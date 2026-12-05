@@ -41,6 +41,7 @@ namespace Echoes
         private static readonly int ProjectionProfile = Shader.PropertyToID("_ProjectionProfile");
         private static readonly int ProjectionGrade = Shader.PropertyToID("_ProjectionGrade");
         private static readonly int BackgroundBrightness = Shader.PropertyToID("_BackgroundBrightness");
+        private static readonly int GradeWayfinding = Shader.PropertyToID("_GradeWayfinding");
 
         private static readonly Vector3 SkyKey = new Vector3(-.57f,.55f,-.53f).normalized;
         private static readonly Vector3 ForestKey = new Vector3(.58f,.70f,.39f).normalized;
@@ -291,6 +292,7 @@ namespace Echoes
                 lens.SetVector(ProjectionProfile, new Vector4(center.x,center.y,core,ProjectionLighting.Spread(falloff)));
                 lens.SetVector(ProjectionGrade, new Vector4(brightness,projectionGradient ? 1 : 0,ProjectionLighting.CenterGain(falloff),camera.aspect));
                 lens.SetFloat(BackgroundBrightness,backgroundBrightness);
+                lens.SetFloat(GradeWayfinding,forest || ruins ? 1 : 0);
                 RenderTexture before=RenderTexture.active;
                 Graphics.Blit(scene,graded,lens);
                 RenderTexture.active=before;

@@ -134,11 +134,12 @@ namespace Echoes
             return renderer;
         }
 
-        private void Light(MeshRenderer renderer, Color color, float power, bool foreground = false, float stageLight = 1)
+        private void Light(MeshRenderer renderer, Color color, float power, bool foreground = false, float stageLight = 1,
+            bool excludeBloom = false)
         {
             properties.SetColor(Tint, color);
             properties.SetFloat(Lit, power);
-            properties.SetFloat(StageCoverage, foreground ? 0 : 1);
+            properties.SetFloat(StageCoverage, foreground ? 0 : excludeBloom ? .5f : 1);
             properties.SetFloat(StageLight, stageLight);
             renderer.SetPropertyBlock(properties);
         }

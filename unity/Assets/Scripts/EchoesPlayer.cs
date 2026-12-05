@@ -373,8 +373,9 @@ namespace Echoes
                 return;
             }
             var state = Snapshot();
-            string heading = forestDebugPoint.HasValue ? "调试 · " + ForestDebugLabels[(int)forestDebugPoint.Value] :
-                ruinWallDebug ? "调试 · 遗迹撞墙" : state.title;
+            string heading = forestDebugPoint.HasValue
+                ? EchoesLocale.T("调试 · ", "Debug · ") + EchoesLocale.Text(ForestDebugLabels[(int)forestDebugPoint.Value])
+                : ruinWallDebug ? EchoesLocale.T("调试 · 遗迹撞墙", "Debug · Archive wall") : state.title;
             bool ruinEnding = journey.Phase == Stage.RuinRetry;
             bool ruinSurvey = journey.RuinRetryState == RuinRetryPhase.Survey;
 #if UNITY_EDITOR

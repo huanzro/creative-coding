@@ -254,7 +254,7 @@ namespace Echoes
                     HaloRenderer = halo.GetComponent<MeshRenderer>(), Depth = float.PositiveInfinity
                 };
                 Light(body.GetComponent<MeshRenderer>(), Color.white, .52f);
-                Light(textObject.GetComponent<MeshRenderer>(), new Color(.80f,.94f,1), .42f);
+                Light(textObject.GetComponent<MeshRenderer>(), new Color(.80f,.94f,1), .42f, excludeBloom: true);
                 anchor.gameObject.SetActive(false);
             }
         }

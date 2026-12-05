@@ -17,10 +17,10 @@ namespace Echoes
         private readonly List<Mesh> mazeMeshes = new List<Mesh>();
         private readonly MeshRenderer[] mazeRootSignals = new MeshRenderer[2];
         private readonly List<MeshRenderer> mazeBeacons = new List<MeshRenderer>();
-        private Transform forkGround, mazeArchitecture, mazeEntryGate;
+        private Transform forkGround, mazeArchitecture, mazeEntryGate, mazeExitBeacon;
         private MeshFilter forkSoil;
         private ForestMaze mazeLayout, forkSoilLayout;
-        private Material mazeWater;
+        private Material mazeWater, mazeExitLight;
 
         private const float RoomRadius = ForestMaze.RoomRadius;
         private const float PassageHalf = ForestMaze.PassageHalf;
@@ -63,6 +63,8 @@ namespace Echoes
             if (mazeArchitecture != null) mazeArchitecture.gameObject.SetActive(mazeVisible);
             if (!mazeVisible) return;
 
+            if (mazeExitBeacon != null)
+                mazeExitBeacon.gameObject.SetActive(journey.ForestMazeActive && journey.Phase != Stage.ForestTransition);
             if (mazeEntryGate != null)
                 mazeEntryGate.localPosition = Vector3.up * ((1 - journey.ForestMazeGateClosure) * (ForestMaze.WallHeight + .4f));
             if (mazeWater != null) mazeWater.SetFloat(CurrentTime, time);
@@ -95,6 +97,7 @@ namespace Echoes
             mazeBeacons.Clear();
             mazeArchitecture = null;
             mazeEntryGate = null;
+            mazeExitBeacon = null;
             mazeLayout = null;
         }
 
@@ -745,6 +748,26 @@ namespace Echoes
                 }
                 mazeRootSignals[i]=MazePiece("Expandable veins of the planting basin",veins,glow,mazeArchitecture);
             }
+            BuildMazeExitBeacon(At(0,.06f,2.62f));
+        }
+
+        private void BuildMazeExitBeacon(Vector3 basePoint)
+        {
+            if (mazeExitLight == null)
+            {
+                Shader shader = Resources.Load<Shader>("MazeExitLight");
+                if (shader == null || !shader.isSupported) return;
+                mazeExitLight = new Material(shader) { name = "Root chamber light column" };
+            }
+            const float halfWidth = 2.45f, height = 34f;
+            var beam = new Mesh { name = "Maze destination light" };
+            beam.vertices = new[] { new Vector3(-halfWidth,0,0), new Vector3(-halfWidth,height,0),
+                new Vector3(halfWidth,height,0), new Vector3(halfWidth,0,0) };
+            beam.uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            beam.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            beam.bounds = new Bounds(Vector3.up * (height * .5f), new Vector3(halfWidth * 2, height, halfWidth * 2));
+            mazeMeshes.Add(beam);
+            mazeExitBeacon = Piece(beam.name, beam, mazeExitLight, mazeArchitecture, basePoint);
         }
 
         private void BuildMazeBackdrop(MazeFabric fabric,ForestMaze maze)
@@ -913,6 +936,7 @@ namespace Echoes
         {
             ClearMazeLayout();
             if (mazeWater != null) Object.Destroy(mazeWater);
+            if (mazeExitLight != null) Object.Destroy(mazeExitLight);
         }
     }
 }

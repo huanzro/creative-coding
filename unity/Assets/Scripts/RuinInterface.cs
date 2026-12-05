@@ -118,10 +118,10 @@ namespace Echoes
             string gallery = EchoesLocale.T($"{discipline}展厅  ·  {level}  ·  {journey.RuinRoomName}",
                 $"{EnglishDisciplines[journey.RuinDiscipline]} · {level} · {EnglishGalleryNames[journey.RuinRoomId]}");
 #if UNITY_EDITOR
-            DrawStageText(new Rect(40, 154, 575, 29), gallery, body);
+            DrawStageText(new Rect(40, 154, 740, 29), gallery, stageBody);
 #else
-            Paint(new Rect(26, 130, 332, 35), InkGlass);
-            GUI.Label(new Rect(43, 134, 310, 27), gallery, body);
+            Paint(new Rect(26, 130, 650, 35), InkGlass);
+            DrawStageText(new Rect(43, 134, 625, 27), gallery, stageBody);
 #endif
             if (journey.Phase == Stage.RuinExplore && !journey.RuinLootOpen)
             {
@@ -175,11 +175,11 @@ namespace Echoes
         private void DrawRuinHint(float y, string hint, Color tint, bool ready)
         {
 #if UNITY_EDITOR
-            DrawStageText(new Rect(40, y + 3, 490, 26), hint, body, ready ? Color.Lerp(tint, Color.white, .55f) : Color.white);
+            DrawStageText(new Rect(40, y + 3, 490, 26), hint, stageBody, ready ? Color.Lerp(tint, Color.white, .75f) : Color.white);
 #else
-            Paint(new Rect(26, y, 332, 32), InkGlass);
+            Paint(new Rect(26, y, 480, 32), InkGlass);
             Paint(new Rect(26, y, 2, 32), Opacity(tint, ready ? .94f : .30f));
-            GUI.Label(new Rect(43, y + 3, 305, 26), hint, body);
+            DrawStageText(new Rect(43, y + 3, 455, 26), hint, stageBody);
 #endif
         }
 
