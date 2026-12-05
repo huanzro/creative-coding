@@ -14,6 +14,7 @@ namespace Echoes
             public readonly Dictionary<ulong,Transform> CrossingFloors = new Dictionary<ulong,Transform>();
             public readonly Dictionary<ulong,Transform> CrossingInlays = new Dictionary<ulong,Transform>();
             public readonly Dictionary<int,RuinConnectorView> Branches = new Dictionary<int,RuinConnectorView>();
+            public readonly List<(RuinPortal Portal, GuideSign Sign)> JunctionGuides = new List<(RuinPortal, GuideSign)>();
         }
 
         private sealed class RuinCrossing
@@ -47,6 +48,7 @@ namespace Echoes
         private readonly List<Mesh> ruinSpatialMeshes = new List<Mesh>();
         private readonly MaterialPropertyBlock ruinTextureProperties = new MaterialPropertyBlock();
         private static readonly int RuinTextureOrigin=Shader.PropertyToID("_RuinTextureOrigin");
+        private const float RuinVaultLightLead = 4.3f;
         private RuinPortal ruinLayoutIdentity;
         private int lastRuinExitPortalRoom = -1;
         private RuinPortal landingPortal;
@@ -107,6 +109,7 @@ namespace Echoes
             bool lining=transfer && ruinVisualDistance>=Mathf.Max(0,ruinVisualMouth-8.2f);
             bool entering=RuinArrivalVisible(j);
             bool destinationInView=transfer && ruinVisualDistance>=Mathf.Max(0,ruinVisualArrival-32f);
+            bool branchesOpen = j.RuinRetryState == RuinRetryPhase.Inactive && j.RuinWallPassages < j.RuinWallPassagesRequired;
             if(entering)
             {
                 landingPortal=j.RuinEntrance;
@@ -143,6 +146,9 @@ namespace Echoes
                 }
                 bool passedMouth=source && inside && ruinVisualDistance>ruinVisualMouth+12f;
                 envelope.Gallery.gameObject.SetActive(destination || source && !passedMouth);
+                UpdateRuinJunctionGuides(envelope, pair.Key, j.RuinRoomLengthFor(pair.Key),
+                    destination ? ruinArrivalDepth : j.Distance,
+                    branchesOpen && (source && !passedMouth || destination && pair.Key != RuinAtlas.ExitRoom));
                 ulong cut=0;
                 if(inside && envelope.ClearanceSlots.TryGetValue(j.RuinEntrance.Id,out int slot))
                     cut=1UL<<slot;
@@ -279,6 +285,7 @@ namespace Echoes
                 var connection=new RuinTrackConnection(room,length,portal,profile,target,j.RuinRoomLengthFor(target),shortRoute:true);
                 created.Branches.Add(portal.Id,BuildRuinConnector(created.Root,connection,portal.Direction,nextStyle,material,RuinGalleryStoneFor(nextStyle,target),
                     hue,RuinGalleryAccentFor(nextStyle,target)));
+                created.JunctionGuides.Add((portal, BuildRuinJunctionGuide(created.Gallery, room, length, portal)));
                 if(IsVerticalRuinGate(portal.Direction))
                     BuildRuinApproachLights(created.Root,room,style,length,portal,hue);
             }
@@ -462,7 +469,7 @@ namespace Echoes
             for(int side=-1;side<=1;side+=2)
             {
                 // Readable from the road: pick up the trail near eye level and follow it up to the mouth.
-                var foundation=RuinTrack.Frame(room,length,portal.Depth-4.3f);
+                var foundation=RuinTrack.Frame(room,length,portal.Depth-RuinVaultLightLead);
                 var previous=foundation.Point(vault.x+side*2.97f,.36f);
                 for(int band=0;band<5;band++)
                 {
@@ -573,7 +580,13 @@ namespace Echoes
 
         private void DisposeRuinEnvelopes()
         {
-            foreach(var room in ruinEnvelopes.Values) if(room.Root!=null) Object.Destroy(room.Root.gameObject);
+            foreach (var room in ruinEnvelopes.Values)
+            {
+                if (room.Root == null) continue;
+                // A manually rendered frame can run before Unity destroys the old gallery.
+                room.Root.gameObject.SetActive(false);
+                Object.Destroy(room.Root.gameObject);
+            }
             foreach(Mesh mesh in ruinSpatialMeshes) if(mesh!=null) Object.Destroy(mesh);
             ruinEnvelopes.Clear();
             ruinSpatialMeshes.Clear();

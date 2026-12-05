@@ -114,6 +114,42 @@ namespace Echoes
             SetGuideCopy(ruinGalleryNameplate,copy);
         }
 
+        private GuideSign BuildRuinJunctionGuide(Transform parent, int room, float length, RuinPortal portal)
+        {
+            bool upper = portal.Direction == RuinDirection.Upper;
+            // The climbing lights should lead on from the sign without crossing its face.
+            float lead = upper ? RuinVaultLightLead + RuinTrack.DepthForMetres(room, length, 1.65f) :
+                RuinTrack.DepthForMetres(room, length, 10.4f);
+            float depth = portal.Depth - lead;
+            var road = RuinTrack.Frame(room, length, depth);
+            int side = upper ? -1 : portal.Direction == RuinDirection.Lower ? 1 : portal.Lane;
+            var sign = BuildGuideSign("Passage direction guide " + portal.Id, new Vector2(2.92f, 1.16f), panelY: upper ? 3.18f : 2.58f,
+                parent: parent, ownedMeshes: ruinSpatialMeshes);
+            sign.Root.localPosition = road.Point(side * 3.25f, 0);
+            sign.Root.localRotation = road.Rotation * Quaternion.Euler(0, side * 16, 0);
+            return sign;
+        }
+
+        private void UpdateRuinJunctionGuides(RuinEnvelope envelope, int room, float length, float depth, bool show)
+        {
+            float hiddenReveal = RuinTrack.DepthForMetres(room, length, 20f);
+            foreach (var (portal, sign) in envelope.JunctionGuides)
+            {
+                // Hidden routes only get a readable marker once the player reaches the nearby gallery stretch.
+                bool visible = show && (!portal.Hidden || Mathf.Abs(RuinTrack.Offset(portal.Depth, depth, length)) < hiddenReveal);
+                sign.Root.gameObject.SetActive(visible);
+                if (!visible) continue;
+                string copy = portal.Direction switch
+                {
+                    RuinDirection.Left => EchoesLocale.T("← 左侧子隧道\n按住 A 进入", "← Left passage\nHold A to enter"),
+                    RuinDirection.Right => EchoesLocale.T("→ 右侧子隧道\n按住 B 进入", "→ Right passage\nHold B to enter"),
+                    RuinDirection.Upper => EchoesLocale.T("↑ 上层子隧道\n握拳后张手上升", "↑ Upper passage\nOpen your fist to rise"),
+                    _ => EchoesLocale.T("↓ 下层子隧道\n下降时进入", "↓ Lower passage\nDescend to enter")
+                };
+                SetGuideCopy(sign, copy);
+            }
+        }
+
         private void SetForestSign(Journey journey, TrailGuide guide, float depth, float side, bool show)
         {
             if (!show) { HideGuideSign(guide); return; }
