@@ -444,7 +444,7 @@ namespace Echoes
             PrepareInterface();
             Matrix4x4 matrix = BeginFrame(StageViewport);
             if (characterOnly && settings == null) { EndFrame(matrix); return; }
-            if (settings == null && LocaleGui.Button(new Rect(1065, 27, 186, 36), "游戏设置 · F1", button))
+            if (settings == null && LocaleGui.Button(new Rect(1065, 27, 186, 36), practice ? "游戏设置" : "游戏设置 · F1", button))
                 toggleSettings();
             if (!ruinEnding && !practice)
             {
@@ -461,12 +461,15 @@ namespace Echoes
                 DrawTouchControl(new Rect(213, 658, 164, 34), right, 1, continuousTouch, choose);
             }
             GUI.enabled = enabled && settings == null;
-            string hint = ruinEnding ? (ruinSurvey ? "松开空格仰视 · Z 发声俯视" : "") :
-                mazeWalking ? "A/B 转向 · 松开空格走 · 按住停" :
-                stars ? "按住鼠标引导光迹 · Z / X 加速" : "空格握拳 · 松开张手 · Z轻声 · X加速";
-            LocaleGui.Label(new Rect(393, 651, 310, 25), hint, body);
-            Paint(new Rect(396, 680, 270, 4), new Color(1, 1, 1, .2f));
-            Paint(new Rect(396, 680, volume * 270, 4), new Color(.81f, .85f, 1));
+            if (!practice)
+            {
+                string hint = ruinEnding ? (ruinSurvey ? "松开空格仰视 · Z 发声俯视" : "") :
+                    mazeWalking ? "A/B 转向 · 松开空格走 · 按住停" :
+                    stars ? "按住鼠标引导光迹 · Z / X 加速" : "空格握拳 · 松开张手 · Z轻声 · X加速";
+                LocaleGui.Label(new Rect(393, 651, 310, 25), hint, body);
+                Paint(new Rect(396, 680, 270, 4), new Color(1, 1, 1, .2f));
+                Paint(new Rect(396, 680, volume * 270, 4), new Color(.81f, .85f, 1));
+            }
             if (LocaleGui.Button(new Rect(687, 658, 76, 34), paused ? "继续" : "暂停", button)) pause();
             if (LocaleGui.Button(new Rect(770, 658, 76, 34), "重试", button)) retry();
             if (LocaleGui.Button(new Rect(853, 658, 76, 34), "恢复", button)) restore();
@@ -477,7 +480,8 @@ namespace Echoes
             if (settings == null) return;
 
             matrix = BeginFrame(ScreenViewport);
-            if (LocaleGui.Button(new Rect(1065, 27, 186, 36), "关闭设置 · F1", button)) toggleSettings();
+            string closeSettings = practice ? EchoesLocale.T("关闭设置", "Close settings") : "关闭设置 · F1";
+            if (LocaleGui.Button(new Rect(1065, 27, 186, 36), closeSettings, button)) toggleSettings();
             var panel = new Rect(724, 72, 527, 568);
             Paint(panel, new Color(.02f, .05f, .09f, .96f));
             GUI.BeginGroup(panel);

@@ -291,10 +291,11 @@ namespace Echoes
                 waiting = !journey.InStars && (!inputReady || !journey.Started && journey.Phase != Stage.RuinRetry),
                 paused = paused, preview = preview,
                 title = EchoesLocale.Text(journey.IsOpening ? "序幕" : journey.InPractice ? "纸影林道 · 试玩" : Titles[journey.Chapter]),
-                message = !journey.IsOpening && !journey.InStars && journey.Phase != Stage.RuinRetry &&
+                message = !journey.IsOpening && !journey.InStars && !journey.InPractice && journey.Phase != Stage.RuinRetry &&
                     !paused && inputReady && journey.Gesture == Hand.Missing
                     ? EchoesLocale.Text("请把手放回画面，张开手继续。") + " " + EchoesLocale.Text(message) : EchoesLocale.Text(message),
-                left = EchoesLocale.Text(journey.LeftLabel), right = EchoesLocale.Text(journey.RightLabel),
+                left = journey.InPractice ? EchoesLocale.T("向左", "Move left") : EchoesLocale.Text(journey.LeftLabel),
+                right = journey.InPractice ? EchoesLocale.T("向右", "Move right") : EchoesLocale.Text(journey.RightLabel),
                 phase = journey.Phase.ToString(), spirit = LocalSpirit,
                 starArtwork = includeArtwork && journey.InStars ? view.StarArtwork.ForProjection() : null
             };
