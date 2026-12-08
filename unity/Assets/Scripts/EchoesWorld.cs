@@ -241,7 +241,7 @@ namespace Echoes
             lastDistance=journey.Distance;
             Quaternion rotation = Quaternion.LookRotation(sight-position, ruins && journey.Phase==Stage.RuinTransfer ? ruinViewUp : Vector3.up);
             if (paperBridge) rotation=Quaternion.Slerp(practiceEntryRotation,rotation,paperMix);
-            if(writing && !starInk.Frame.guided) CentreStarWriter(starInk.Frame,spirit);
+            if(writing) CentreStarWriter(starInk.Frame,spirit);
             Vector3 eye = writing ? position + rotation * (Vector3)starInk.Frame.eyeOffset : position;
             camera.transform.SetPositionAndRotation(eye, rotation);
             float time=opening?frame.openingTime:frame.motionTime;

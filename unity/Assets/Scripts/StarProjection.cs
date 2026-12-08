@@ -28,8 +28,7 @@ namespace Echoes
             bool split = window.width > 0;
             Vector2 travel = split ? window.size * .37f : new Vector2(.34f, .32f);
             Vector2 onScreen = (split ? window.center : DrawingCenter) + Vector2.Scale(steering - Vector2.one * .5f, travel);
-            return (Vector2)tip - Vector2.Scale(onScreen - Vector2.one * .5f,
-                new Vector2(StarInkSpace.Aspect, -1)) * (StarInkSpace.PerformerDepth / Focal);
+            return (Vector2)tip - AtStagePoint(onScreen, StarInkSpace.PerformerDepth);
         }
 
         public static Vector2 StagePoint(Vector3 relative)
@@ -38,23 +37,11 @@ namespace Echoes
             return new Vector2(.5f + relative.x * scale / StarInkSpace.Aspect, .5f - relative.y * scale);
         }
 
-        public static Rect GuideCanvas(Rect window)
-        {
-            if (window.width <= 0) return DrawingInput;
-            float width = window.width / DrawingInput.width, height = window.height / DrawingInput.height;
-            Vector2 fitted = DrawingInput.size * (.91f * Mathf.Min(width, height));
-            return new Rect(window.center - fitted * .5f, fitted);
-        }
+        public static Vector2 AtStagePoint(Vector2 stage, float depth) =>
+            Vector2.Scale(stage - Vector2.one * .5f, new Vector2(StarInkSpace.Aspect, -1)) * (depth / Focal);
 
-        public static Vector2 GuideStagePoint(StarTip tip, Rect canvas) =>
-            canvas.min + Vector2.Scale(new Vector2(tip.X, tip.Y), canvas.size);
-
-        public static Vector3 GuidePointInSky(StarTip tip, Rect canvas)
-        {
-            Vector2 at = GuideStagePoint(tip, canvas) - Vector2.one * .5f;
-            float z = StarInkSpace.PerformerDepth;
-            return new Vector3(at.x * StarInkSpace.Aspect * z / Focal, -at.y * z / Focal, z);
-        }
+        public static StarTip MouseTip(Vector2 stage) =>
+            new StarTip((stage.x - DrawingInput.x) / DrawingInput.width, (stage.y - DrawingInput.y) / DrawingInput.height);
 
         public static Vector2 PortraitPoint(Vector3 relative, Rect window, Rect area, bool mirror, bool sideways)
         {

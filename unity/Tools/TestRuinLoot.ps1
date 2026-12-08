@@ -131,7 +131,7 @@ $expandedGame.Flight.Reset($topBitPhone.Altitude, [Echoes.Journey]::RuinHeightLi
 for ($i = 0; $i -lt 8; $i++) { $expandedGame.Step(.02, 0) }
 AssertRuinLoot ($topBitPhone.Collected -and $expandedGame.Cue -eq 'RuinCollect') 'The last stash collects on contact with no button press.'
 $highCheckpoint = $expandedGame.Checkpoint
-AssertRuinLoot ($topBitPhone.Collected -and $expandedGame.RuinPhones -eq 1 -and $highCheckpoint.version -eq 12 -and
+AssertRuinLoot ($topBitPhone.Collected -and $expandedGame.RuinPhones -eq 1 -and $highCheckpoint.version -ge 12 -and
     $highCheckpoint.ruinFinds -eq 0 -and $highCheckpoint.ruinFindsExtra -eq [long]::MinValue) 'Taking ID 127 must set only the top bit of the expanded mask.'
 
 $expandedFinds = @(RuinFixtureObjects $expandedGame)

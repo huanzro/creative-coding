@@ -26,10 +26,13 @@ namespace Echoes
         public StarInkMark[] marks;
         public List<Vector3> archive;
         public List<StarInkMark> archiveMarks;
+        public List<StarInkMark> guidedArtwork;
         public StarTrailGrowth[] growth;
         public bool pointing, guided;
         public int penMark = -1;
         public Vector3 cursor;
+        public Vector3 guidePoint, guideArrival;
+        public float guideLight, guideArrivalAge;
         public Vector2 eyeOffset;
         public Rect window;
         public Vector3 Eye => new Vector3(eyeOffset.x, eyeOffset.y, depth);
@@ -39,6 +42,7 @@ namespace Echoes
             var live = (StarInkFrame)MemberwiseClone();
             live.archive = null;
             live.archiveMarks = null;
+            live.guidedArtwork = null;
             return live;
         }
     }
@@ -66,8 +70,8 @@ namespace Echoes
         private bool reconnecting;
         private bool finaleCaptured;
         private float prevTime, penTime;
-        private float guidedProgress;
-        private Rect guidedCanvas;
+        private int shownGuideSamples, removedGuideSamples, lastGuideStroke = -1;
+        private StarInkMark guideStroke;
         private float distanceToGrowth, lastGrowth = float.NegativeInfinity, flyCheckAt;
         private int fireflies;
         private int paper = -1;
@@ -165,22 +169,8 @@ namespace Echoes
             }
             prevTime = frame.time;
 
-            // Retain the connected portion inside the viewing volume and its leading control point.
-            int passed = 0;
-            while (passed + 2 < pen.points.Count && pen.points[passed + 1].z < frame.depth + .35f) passed++;
-            if (passed > 0) pen.points.RemoveRange(0, passed);
-            bool dropped = false;
-            for (int i = marks.Count - 1; i >= 0; i--)
-            {
-                var mark = marks[i];
-                if (mark == pen || LastDepth(mark) >= frame.depth + .15f) continue;
-                RemoveAt(i);
-                dropped = true;
-            }
-            if (dropped) RefreshMarks();
-            frame.penMark = pen == null ? -1 : marks.IndexOf(pen);
             AgeFireflies();
-            if (changed || dropped) Revision++;
+            if (TrimFlightMarks() || changed) Revision++;
         }
 
         private void UpdateGuidedInk(Journey journey, Rect window)
@@ -188,47 +178,79 @@ namespace Echoes
             frame.guided = true;
             frame.tick++;
             frame.time = journey.Time;
-            frame.depth = 0; // The drawing stays in front of the players as the 3D scene moves past it.
+            frame.depth = journey.Distance;
             frame.window = window;
-            frame.eyeOffset = Vector2.zero;
-            Rect canvas = StarProjection.GuideCanvas(window);
-            StarTip input = journey.StarPointer;
-            frame.pointing = input.Valid && !journey.StarFinaleActive;
-            if (!finaleCaptured)
+            StarTip aim = journey.StarGuideAim;
+            frame.pointing = journey.StarPointer.Valid && !journey.StarFinaleActive;
+            frame.cursor = GuidedPoint(aim, frame.depth);
+            frame.eyeOffset = StarProjection.EyeOffset(frame.cursor, new Vector2(aim.X, aim.Y), window);
+            frame.guideLight = journey.StarGuideTarget.Valid ? journey.StarGuideLight : 0;
+            if (journey.StarGuideTarget.Valid)
+                frame.guidePoint = GuidedPoint(journey.StarGuideTarget, journey.StarGuideTargetDepth);
+
+            IReadOnlyList<StarGuideSample> ink = journey.StarGuideInk;
+            shownGuideSamples = Mathf.Max(0, shownGuideSamples - (journey.StarGuideSamplesRemoved - removedGuideSamples));
+            removedGuideSamples = journey.StarGuideSamplesRemoved;
+            for (int i = shownGuideSamples; i < ink.Count; i++)
             {
-                if (frame.pointing) penScreen = new Vector2(input.X, input.Y);
-                else if (frame.marks == null) penScreen = new Vector2(.5f, .5f);
-                frame.cursor = StarProjection.GuidePointInSky(new StarTip(penScreen.x, penScreen.y), canvas);
-            }
-            bool redraw = frame.marks == null || guidedProgress != journey.Progress || guidedCanvas != canvas;
-            if (redraw)
-            {
-                var strokes = journey.StarGuide.Strokes;
-                var traced = new List<StarInkMark>(strokes.Length);
-                for (int i = 0; i < strokes.Length; i++)
+                var sample = ink[i];
+                if (sample.depth + PerformerDepth < frame.depth + .30f) continue;
+                Vector3 at = GuidedPoint(sample);
+                if (lastGuideStroke != sample.stroke)
                 {
-                    StarGuideStroke stroke = strokes[i];
-                    float drawn = journey.DrawnLength(i);
-                    if (drawn <= 0) break;
-                    const float spacing = .024f;
-                    int segments = Mathf.Max(1, Mathf.CeilToInt(drawn / spacing));
-                    var points = new List<Vector3>(segments + 1);
-                    for (int part = 0; part <= segments; part++)
-                        points.Add(StarProjection.GuidePointInSky(stroke.At(drawn * part / segments), canvas));
-                    traced.Add(new StarInkMark { origin = points[0], points = points });
+                    lastGuideStroke = sample.stroke;
+                    guideStroke = new StarInkMark { origin = at, points = new List<Vector3>(96) { at } };
+                    distanceToGrowth = .74f;
+                    Add(guideStroke);
                 }
-                frame.marks = traced.ToArray();
-                frame.historyVersion++;
-                guidedProgress = journey.Progress;
-                guidedCanvas = canvas;
-                Revision++;
+                else
+                {
+                    Vector3 previous = guideStroke.points[guideStroke.points.Count - 1];
+                    AppendPoint(guideStroke.points, at);
+                    if (sample.depth >= frame.depth - .18f) GrowOnStroke(previous, at);
+                }
             }
-            if (journey.StarFinaleActive && (redraw || !finaleCaptured))
+            if (shownGuideSamples != ink.Count) Revision++;
+            shownGuideSamples = ink.Count;
+            StarInkMark active = journey.StarGuidePenDown ? guideStroke : null;
+            if (pen != active) frame.historyVersion++;
+            pen = active;
+            TrimFlightMarks();
+            AgeFireflies();
+
+            frame.guideArrivalAge = Mathf.Min(.45f, frame.time - journey.StarGuideArrivalAt);
+            if (frame.guideArrivalAge < .45f) frame.guideArrival = GuidedPoint(journey.StarGuideArrival);
+            if (journey.StarFinaleActive && !finaleCaptured)
             {
-                StarInkMark last = frame.marks[frame.marks.Length - 1];
-                frame.cursor = last.points[last.points.Count - 1];
+                frame.guidedArtwork = new List<StarInkMark>();
+                int stroke = -1;
+                StarInkMark mark = null;
+                foreach (var sample in ink)
+                {
+                    Vector3 at = GuidedPoint(sample);
+                    if (sample.stroke != stroke)
+                    {
+                        stroke = sample.stroke;
+                        mark = new StarInkMark { origin = at, points = new List<Vector3>() };
+                        frame.guidedArtwork.Add(mark);
+                    }
+                    mark.points.Add(at);
+                }
                 finaleCaptured = true;
             }
+        }
+
+        private static Vector3 GuidedPoint(StarTip tip, float depth) =>
+            PointInSky(new Vector2(tip.X, tip.Y), Vector3.forward * depth);
+
+        private static Vector3 GuidedPoint(StarGuideSample sample) => GuidedPoint(new StarTip(sample.x, sample.y), sample.depth);
+
+        public StarTip GuidedMouse(Vector2 stage, float targetLead)
+        {
+            if (stage.x < 0 || stage.x > 1 || stage.y < 0 || stage.y > 1) return default;
+            float depth = Mathf.Max(PerformerDepth - .68f, PerformerDepth + targetLead);
+            Vector2 point = frame.eyeOffset + StarProjection.AtStagePoint(stage, depth);
+            return new StarTip(Mathf.Clamp01(.5f + point.x / BrushWidth), Mathf.Clamp01(.5f - point.y / BrushHeight));
         }
 
         private bool RecordCursor()
@@ -276,12 +298,19 @@ namespace Echoes
 
         private void AgeFireflies()
         {
-            if (fireflies == 0 || frame.time < flyCheckAt) return;
+            if (growth.Count == 0 || (!frame.guided && fireflies == 0) || frame.time < flyCheckAt) return;
             flyCheckAt = frame.time + .24f;
-            int expired = growth.RemoveAll(item => !item.flower && frame.time - item.born >= item.Lifetime);
-            if (expired == 0) return;
-            fireflies -= expired;
-            frame.growth = growth.ToArray();
+            bool changed = false;
+            for (int i = growth.Count - 1; i >= 0; i--)
+            {
+                StarTrailGrowth item = growth[i];
+                bool behindCamera = frame.guided && item.origin.z < frame.depth - .45f;
+                if (!behindCamera && (item.flower || frame.time - item.born < item.Lifetime)) continue;
+                if (!item.flower) fireflies--;
+                growth.RemoveAt(i);
+                changed = true;
+            }
+            if (changed) frame.growth = growth.ToArray();
         }
 
         private void AppendPoint(List<Vector3> points, Vector3 point)
@@ -322,6 +351,28 @@ namespace Echoes
         private static float LastDepth(StarInkMark mark) => mark.motif != 0 ? mark.origin.z + (mark.branchSide == 0 ? 1.1f : 1.9f) :
             mark.points[mark.points.Count - 1].z;
 
+        private bool TrimFlightMarks()
+        {
+            // Retain the connected portion inside the viewing volume and its leading control point.
+            if (pen != null)
+            {
+                int passed = 0;
+                while (passed + 2 < pen.points.Count && pen.points[passed + 1].z < frame.depth + .35f) passed++;
+                if (passed > 0) pen.points.RemoveRange(0, passed);
+            }
+            bool dropped = false;
+            for (int i = marks.Count - 1; i >= 0; i--)
+            {
+                var mark = marks[i];
+                if (mark == pen || LastDepth(mark) >= frame.depth + .15f) continue;
+                RemoveAt(i);
+                dropped = true;
+            }
+            if (dropped) RefreshMarks();
+            frame.penMark = pen == null ? -1 : marks.IndexOf(pen);
+            return dropped;
+        }
+
         private void Add(StarInkMark mark)
         {
             if (marks.Count == MaxMarks)
@@ -349,6 +400,9 @@ namespace Echoes
             growth.Clear();
             frame = new StarInkFrame { canvasId = ++nextCanvasId };
             pen = null;
+            guideStroke = null;
+            shownGuideSamples = removedGuideSamples = 0;
+            lastGuideStroke = -1;
             reconnecting = false;
             finaleCaptured = false;
             prevTime = penTime = 0;
@@ -484,7 +538,7 @@ namespace Echoes
 
         public Texture DrawPortrait(StarInkFrame source, Rect area, bool mirror, bool sideways)
         {
-            if (source == null || (source.marks == null && source.growth == null) ||
+            if (source == null || (source.marks == null && source.growth == null && source.guideLight <= 0) ||
                 area.width < 2 || area.height < 2 || !Prepare()) return null;
             if (source == paintedFrame && source.tick == paintedTick && source.time == paintedTime && source.depth == paintedDepth &&
                 area == paintedArea && mirror == paintedMirror && sideways == paintedSideways &&
@@ -547,6 +601,8 @@ namespace Echoes
         private static readonly Color Gold = new Color(1, .70f, .23f);
         private static readonly Color Honey = new Color(1, .53f, .13f);
         private static readonly Color Cream = new Color(1, .91f, .55f);
+        private static readonly Color Violet = new Color(.68f, .25f, 1);
+        private static readonly Color Lilac = new Color(.82f, .53f, 1);
         private readonly List<Vector3> vertices = new List<Vector3>(16000);
         private readonly List<Color32> colors = new List<Color32>(16000);
         private readonly List<Vector2> uv = new List<Vector2>(16000);
@@ -567,11 +623,14 @@ namespace Echoes
             const float halo = .078f;
             if (frame.marks != null)
             {
-                foreach (StarInkMark mark in frame.marks)
+                for (int i = 0; i < frame.marks.Length; i++)
                 {
+                    StarInkMark mark = frame.marks[i];
                     if (mark.branchSide != 0) continue;
                     var art = StarTrailArt.Find(mark.motif);
                     if (art != null) AddPattern(mark, art, frame, halo);
+                    if (frame.guided && i != frame.penMark && mark.points?.Count == 1)
+                        AddSpark(mark.origin, .115f, WithAlpha(Cream, NearFade(mark.origin.z - frame.depth)));
                 }
             }
             if (frame.penMark >= 0 || frame.guided && frame.pointing)
@@ -583,6 +642,7 @@ namespace Echoes
             if (frame.growth != null)
                 foreach (StarTrailGrowth item in frame.growth)
                     AddGrowth(item, frame);
+            if (frame.guided) AddGuideFirefly(frame);
             if (Mesh.vertexCount == 0 && vertices.Count == 0) return;
             Mesh.Clear(false);
             Mesh.SetVertices(vertices);
@@ -592,6 +652,32 @@ namespace Echoes
             Mesh.SetTriangles(triangles, 0, strokeIndices, 0, false);
             Mesh.SetTriangles(triangles, strokeIndices, triangles.Count - strokeIndices, 1, false);
             Mesh.bounds = new Bounds(eye, Vector3.one * 3000);
+        }
+
+        private void AddGuideFirefly(StarInkFrame frame)
+        {
+            if (frame.guideLight > 0)
+            {
+                float light = Mathf.SmoothStep(0, 1, frame.guideLight);
+                float pulse = .83f + .17f * Mathf.Sin(frame.time * 5);
+                var body = frame.guidePoint + new Vector3(.025f * Mathf.Sin(frame.time * 3.4f),
+                    .035f * Mathf.Sin(frame.time * 4.6f), 0);
+                AddSpark(body, .30f + .05f * pulse, WithAlpha(Violet, .98f * light));
+                AddSpark(body, .139f, WithAlpha(Lilac, light * pulse));
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float beat = .48f + .34f * Mathf.Sin(frame.time * 22f);
+                    var wing = new Vector3(side * beat, .73f, 0);
+                    var cross = new Vector3(-.73f, side * beat, 0);
+                    AddEllipse(body + wing * .069f, cross * .039f, wing * .118f,
+                        WithAlpha(Lilac, .81f * light), true);
+                }
+            }
+            if (frame.guideArrivalAge < .45f)
+            {
+                float age = frame.guideArrivalAge / .45f;
+                AddSpark(frame.guideArrival, .15f + .31f * age, WithAlpha(Cream, .87f * (1 - age)));
+            }
         }
 
         private void AddPattern(StarInkMark mark, StarTrailArt art, StarInkFrame frame, float halo)

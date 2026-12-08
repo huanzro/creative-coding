@@ -376,25 +376,56 @@ foreach ($seed in 1..128) {
     $pattern = $guided.Checkpoint.starGuideId
     if (!$testedGuides.Add($pattern)) { continue }
     $guided.SetStarPointer([Echoes.StarTip]::new(0,0))
+    $firstDepth = $guided.StarGuideTargetDepth
+    Step $guided .14 0
+    Assert ($guided.Distance -gt .08 -and $guided.StarGuideTargetDepth -eq $firstDepth) 'The ship cruises while the violet firefly holds one world position.'
     Step $guided 2 1
-    Assert ($guided.Distance -eq 0 -and $guided.Progress -eq 0) 'Noise and an off-route fingertip never complete the pattern.'
+    Assert ($guided.Distance -gt 3 -and $guided.StarSpeed -gt $guided.StarCruiseSpeed -and $guided.Progress -eq 0 -and
+        $guided.StarGuideTargetDepth -gt $firstDepth -and $guided.Checkpoint.starGuideInk.Length -eq 0) 'Voice speeds up free flight and a missed starting firefly reappears without starting ink.'
+    $guided.SetStarPointer($guided.StarGuideTarget)
+    for ($i=0; $i -lt 160 -and $guided.Progress -eq 0; $i++) { $guided.Step(.025, .4) }
+    $prefix = $guided.Checkpoint
+    Assert ($prefix.starGuideWaypoint -eq 1 -and $prefix.starGuideInk.Length -eq 1) 'Contact begins the first actual brushstroke.'
+    $missedDepth = $guided.StarGuideTargetDepth
+    $guided.SetStarPointer([Echoes.StarTip]::new(.88,.16))
+    Step $guided 2 .9
+    $drift = $guided.Checkpoint
+    Assert ($drift.starGuideWaypoint -eq $prefix.starGuideWaypoint -and $guided.StarGuideTargetDepth -gt $missedDepth -and
+        $drift.starGuideInk.Length -gt 6 -and [Math]::Abs($drift.starGuideInk[-1].x - .88) -lt .001 -and
+        $drift.starGuideInk[-1].depth -gt $missedDepth) 'Off-route ink records the actual hand and survives a missed waypoint.'
+    $old = $drift
+    $old.version = 12
+    $legacyGuide = [Echoes.Journey]::new()
+    Assert ($legacyGuide.Restore($old) -and $legacyGuide.StarMode -eq 'Guided' -and $legacyGuide.Checkpoint.starGuideId -eq $pattern -and
+        $legacyGuide.Distance -eq 0 -and $legacyGuide.Progress -eq 0) 'A legacy planar guide starts the same motif in the new spatial layout.'
+
+    $aim = [Echoes.StarTip]::new(.88,.16)
     $restoredOnce = $false
-    for ($tick=0; $tick -lt 1700 -and !$guided.StarFinaleActive; $tick++) {
-        $guided.SetStarPointer($guided.StarGuideTarget)
+    for ($tick=0; $tick -lt 2200 -and !$guided.StarFinaleActive; $tick++) {
+        $target = $guided.StarGuideTarget
+        $aim = [Echoes.StarTip]::new(($aim.X + .19 * ($target.X - $aim.X)), ($aim.Y + .19 * ($target.Y - $aim.Y)))
+        $guided.SetStarPointer($aim)
         $guided.Step(.04,.42)
         if (!$restoredOnce -and $guided.Progress -gt .22) {
+            $checkpoint = $guided.Checkpoint
             $resume = [Echoes.Journey]::new()
-            Assert ($resume.Restore($guided.Checkpoint) -and $resume.StarMode -eq 'Guided' -and
-                $resume.Checkpoint.starGuideId -eq $pattern -and [Math]::Abs($resume.Progress - $guided.Progress) -lt .0001) 'Restore the selected pattern and exact traced prefix.'
+            Assert ($resume.Restore($checkpoint) -and $resume.StarMode -eq 'Guided' -and
+                $resume.Checkpoint.starGuideId -eq $pattern -and $resume.Progress -eq $guided.Progress -and
+                $resume.StarGuideTargetDepth -eq $guided.StarGuideTargetDepth -and
+                $resume.Checkpoint.starGuideInk[$drift.starGuideInk.Length - 1].Equals($drift.starGuideInk[-1])) 'Restore the exact detour and the next fixed position.'
             $guided = $resume
             $restoredOnce = $true
         }
     }
+    $finished = $guided.Checkpoint
     Assert ($restoredOnce -and $guided.StarFinaleActive -and $guided.Progress -eq 1 -and
-        $guided.Distance -lt [Echoes.Journey]::StarFinaleDistance -and $guided.Checkpoint.starGuideStroke -ge 3) 'Following every stroke exports the whole pattern without waiting for free-flight distance.'
+        $guided.Distance -lt [Echoes.Journey]::StarFinaleDistance -and $finished.starGuideInk[-1].stroke -ge 2 -and
+        $finished.starGuideInk[-1].depth -gt $finished.starGuideInk[0].depth + 4 -and
+        $finished.starGuideInk[$drift.starGuideInk.Length - 1].Equals($drift.starGuideInk[-1])) 'The completed work retains each stroke, independent depth and the original deviation.'
     $finishedGuide = [Echoes.Journey]::new()
-    Assert ($finishedGuide.Restore($guided.Checkpoint) -and $finishedGuide.StarFinaleActive -and
-        $finishedGuide.Checkpoint.starGuideId -eq $pattern) 'A completed guided save returns to the same keepsake.'
+    Assert ($finishedGuide.Restore($finished) -and $finishedGuide.StarFinaleActive -and
+        $finishedGuide.Checkpoint.starGuideInk.Length -eq $finished.starGuideInk.Length -and
+        $finishedGuide.Checkpoint.starGuideId -eq $pattern) 'A completed guided save returns to the same hand-drawn keepsake.'
 }
 Assert ($testedGuides.Count -eq 9) 'All nine random drawings are reachable.'
 

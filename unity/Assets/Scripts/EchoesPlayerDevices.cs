@@ -71,9 +71,11 @@ namespace Echoes
             {
                 brushPaper = journey.StarPaper;
                 starBrush = default;
+                lastGuideMouse = null;
             }
             double now = IndexClock, capture = now;
             StarTip tip = default;
+            Vector2? guideMouse = null;
             if (enabled)
             {
 #if ECHOES_DESKTOP_CAMERA
@@ -94,11 +96,18 @@ namespace Echoes
                     Vector3 mouse = Input.mousePosition;
                     float x = (mouse.x - area.x) / area.width;
                     float y = (Screen.height - mouse.y - area.y) / area.height;
-                    Rect aperture = journey.StarMode == StarDrawingMode.Guided && StageSplit ? view.StarWindow : default;
-                    Rect canvas = StarProjection.GuideCanvas(aperture);
-                    tip = new StarTip((x - canvas.x) / canvas.width, (y - canvas.y) / canvas.height);
+                    var stage = new Vector2(x, y);
+                    if (journey.StarMode == StarDrawingMode.Guided)
+                    {
+                        guideMouse = stage;
+                        // Camera tracking should not steer a mouse which has stayed still.
+                        if (lastGuideMouse != guideMouse) guideMouseTip = view.StarMouseTip(journey, stage);
+                        tip = guideMouseTip;
+                    }
+                    else tip = StarProjection.MouseTip(stage);
                 }
             }
+            lastGuideMouse = guideMouse;
             journey.SetStarPointer(starBrush.Follow(tip, capture, now, Mathf.Min(.12f, Time.unscaledDeltaTime)));
         }
 

@@ -13,6 +13,9 @@ namespace Echoes
         internal void RestoreStarArtwork(Journey journey, JourneyCheckpoint checkpoint) =>
             starInk.Restore(journey, checkpoint);
 
+        internal StarTip StarMouseTip(Journey journey, Vector2 stage) =>
+            starInk.GuidedMouse(stage, journey.StarGuideTargetDepth - journey.Distance);
+
         private void DrawStarStage(Journey j, SpiritFrame frame, bool spatial, bool split, bool calibrating)
         {
             Vector2 center = spatial ? Vector2.Scale(world.ActorScreen, new Vector2(Width, Height)) :
@@ -25,7 +28,6 @@ namespace Echoes
                 DrawStarWindowGuide(starInk.Frame.window);
             if (j.StarMode == StarDrawingMode.Choosing) return;
             PrepareInterface();
-            if (j.StarMode == StarDrawingMode.Guided) DrawStarGuide(j);
             var plate = new Rect(917, 91, 300, 43);
             Paint(plate, new Color(.025f, .041f, .087f, .86f));
             Color color = GUI.contentColor;
@@ -35,29 +37,6 @@ namespace Echoes
                 : EchoesLocale.Text(j.StarPointer.Valid ? "食指引导" : "持续巡航") + "  ·  " + j.StarSpeed.ToString("0.00") + " m/s";
             GUI.Label(new Rect(931, 99, 273, 25), steering, body);
             GUI.contentColor = color;
-        }
-
-        private void DrawStarGuide(Journey journey)
-        {
-            StarTip target = journey.StarGuideTarget;
-            if (!target.Valid) return;
-            Rect canvas = StarProjection.GuideCanvas(starInk.Frame.window);
-            Vector2 ScreenPoint(StarTip tip) =>
-                Vector2.Scale(StarProjection.GuideStagePoint(tip, canvas), new Vector2(Width, Height));
-            Vector2 at = ScreenPoint(target);
-            var violet = new Color(.66f, .32f, 1);
-            Vector2 preceding = at;
-            for (int step = 1; step <= 4; step++)
-            {
-                Vector2 ahead = ScreenPoint(journey.StarGuideAhead(step * .041f));
-                if ((ahead - preceding).sqrMagnitude < 4) break;
-                Orb(ahead.x, ahead.y, 7.5f - step * .65f, violet, .50f - step * .078f);
-                preceding = ahead;
-            }
-            float breath = .5f + .5f * Mathf.Sin(journey.Time * 4.5f);
-            Orb(at.x, at.y, 25 + 7 * breath, violet, .54f);
-            Ripple(at.x, at.y, 17 + 4 * breath, violet, journey.StarGuideReady ? .43f : .81f);
-            Orb(at.x, at.y, 8, new Color(.91f,.77f,1), .96f);
         }
 
         private static void DrawStarWindowGuide(Rect window)

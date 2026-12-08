@@ -31,8 +31,9 @@ namespace Echoes
         public int version, chapter, lesson, plants, forestRoute, ruin, starPaths, starMotifs;
         public float starDepth, starTime;
         public string starArtwork;
-        public int starDrawingMode, starGuideId, starGuideStroke;
-        public float starGuideOffset;
+        public int starDrawingMode, starGuideId, starGuideWaypoint;
+        public float starGuideDepth, starGuideAimX, starGuideAimY;
+        public StarGuideSample[] starGuideInk;
         public int forestSeed, forestReserve, forestLane, forestBranch, forestSites, forestDepth;
         public int ruinSeed, ruinRoom, ruinVisited;
         public long ruinFinds, ruinFindsExtra, ruinOpenLow, ruinOpenHigh, ruinExhibitOrder;
@@ -50,7 +51,7 @@ namespace Echoes
         public const float MinJumpHeightScale = .50f, DefaultJumpHeightScale = 1f, MaxJumpHeightScale = 2f;
         private const float FlightCruiseSpeed = 4.35f;
         internal const float SpinVoice = .58f;
-        private const int CheckpointVersion = 12;
+        private const int CheckpointVersion = 13;
         public readonly SpiritFlight Flight = new SpiritFlight();
         public readonly FireflyCourse Fireflies = new FireflyCourse();
 
@@ -182,8 +183,9 @@ namespace Echoes
             forestSeed = forestSeed, forestReserve = savedForestLights, forestLane = savedForestLane,
             forestBranch = (int)savedForestBranch, forestSites = savedForestPlants, forestDepth = savedForestDepth,
             ruin = (int)RuinResult, starDepth = InStars ? Distance : 0, starTime = InStars ? Time : 0,
-            starDrawingMode = (int)StarMode, starGuideId = starGuideId, starGuideStroke = starGuideStroke,
-            starGuideOffset = starGuideOffset,
+            starDrawingMode = (int)StarMode, starGuideId = starGuideId, starGuideWaypoint = starGuideWaypoint,
+            starGuideDepth = starGuideDepth, starGuideAimX = StarGuideAim.X, starGuideAimY = StarGuideAim.Y,
+            starGuideInk = InStars && StarMode == StarDrawingMode.Guided ? starGuideInk.ToArray() : null,
             ruinSeed = ruinSeed, ruinRoom = ruinRoomId, ruinVisited = ruinVisited, ruinFinds = (long)ruinFinds,
             ruinFindsExtra = (long)ruinFindsExtra, ruinOpenLow = (long)ruinOpenLow, ruinOpenHigh = (long)ruinOpenHigh, ruinHeartSeen = ruinHeartSeen,
             ruinChestLootTaken = (long)ruinChestLootTaken, ruinReleasedMemories = (long)ruinReleasedMemories,

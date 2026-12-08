@@ -1,22 +1,55 @@
+/* ARTISTIC RATIONALE
+ * The machine suggests a few places to visit. The visitor supplies every line between them.
+ * A route climbs through depth, and the same hand-drawn lines meet again in the final projection.
+ */
 using System;
+using System.Collections.Generic;
 
 namespace Echoes
 {
-    // Shapes are authored on a square. The raw hand input covers a wider area, so
-    // both axes are converted to the same physical scale before measuring the route.
-    internal sealed class StarGuideStroke
+    [Serializable]
+    public struct StarGuideSample
+    {
+        public float x, y, depth;
+        public int stroke;
+
+        internal StarGuideSample(StarTip tip, float depth, int stroke)
+        {
+            x = tip.X;
+            y = tip.Y;
+            this.depth = depth;
+            this.stroke = stroke;
+        }
+    }
+
+    internal readonly struct StarGuideWaypoint
+    {
+        public readonly StarTip Tip;
+        public readonly int Stroke;
+        public readonly bool StartsStroke, IsDot;
+
+        public StarGuideWaypoint(StarTip tip, int stroke, bool startsStroke, bool isDot)
+        {
+            Tip = tip;
+            Stroke = stroke;
+            StartsStroke = startsStroke;
+            IsDot = isDot;
+        }
+    }
+
+    internal sealed class StarGuideDrawing
     {
         private const float XScale = .0041f, YScale = .0084f;
-        private readonly StarTip[] points;
-        private readonly float[] lengths;
-        public float Length => lengths[lengths.Length - 1];
 
-        private StarGuideStroke(StarTip[] points)
+        public StarGuideWaypoint[] Waypoints { get; }
+
+        private StarGuideDrawing(params StarTip[][] strokes)
         {
-            this.points = points;
-            lengths = new float[points.Length];
-            for (int i = 1; i < points.Length; i++)
-                lengths[i] = lengths[i - 1] + (float)Math.Sqrt(DistanceSquared(points[i], points[i - 1]));
+            var waypoints = new List<StarGuideWaypoint>();
+            for (int stroke = 0; stroke < strokes.Length; stroke++)
+                for (int i = 0; i < strokes[stroke].Length; i++)
+                    waypoints.Add(new StarGuideWaypoint(strokes[stroke][i], stroke, i == 0, strokes[stroke].Length == 1));
+            Waypoints = waypoints.ToArray();
         }
 
         public static float DistanceSquared(StarTip a, StarTip b)
@@ -25,125 +58,69 @@ namespace Echoes
             return x * x + y * y;
         }
 
-        public StarTip At(float distance)
-        {
-            if (distance <= 0) return points[0];
-            if (distance >= Length) return points[points.Length - 1];
-            int right = Array.BinarySearch(lengths, distance);
-            if (right >= 0) return points[right];
-            right = ~right;
-            int left = right - 1;
-            float t = (distance - lengths[left]) / (lengths[right] - lengths[left]);
-            return new StarTip(points[left].X + (points[right].X - points[left].X) * t,
-                points[left].Y + (points[right].Y - points[left].Y) * t);
-        }
-
-        public static StarGuideStroke Oval(float x, float y, float rx, float ry)
-        {
-            int segments = rx > 10 ? 64 : 18;
-            var samples = new StarTip[segments + 1];
-            for (int i = 0; i <= segments; i++)
-            {
-                double angle = -Math.PI * .5 + Math.PI * 2 * i / segments;
-                samples[i] = ToTip(x + rx * (float)Math.Cos(angle), y + ry * (float)Math.Sin(angle));
-            }
-            return new StarGuideStroke(samples);
-        }
-
-        public static StarGuideStroke Path(params int[] coordinates)
-        {
-            const int segments = 6;
-            int count = coordinates.Length / 2;
-            var samples = new StarTip[(count - 1) * segments + 1];
-            bool closed = coordinates[0] == coordinates[coordinates.Length - 2] &&
-                coordinates[1] == coordinates[coordinates.Length - 1];
-            for (int i = 0; i < count - 1; i++)
-            {
-                int before = i > 0 ? i - 1 : closed ? count - 2 : 0;
-                int after = i + 2 < count ? i + 2 : closed ? 1 : count - 1;
-                for (int j = 0; j < segments; j++)
-                {
-                    float t = j / (float)segments;
-                    samples[i * segments + j] = ToTip(Axis(0), Axis(1));
-                    float Axis(int offset)
-                    {
-                        float a = coordinates[before * 2 + offset], b = coordinates[i * 2 + offset];
-                        float c = coordinates[(i + 1) * 2 + offset], d = coordinates[after * 2 + offset];
-                        return .5f * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t
-                            + (3 * b - a - 3 * c + d) * t * t * t);
-                    }
-                }
-            }
-            samples[samples.Length - 1] = ToTip(coordinates[coordinates.Length - 2], coordinates[coordinates.Length - 1]);
-            return new StarGuideStroke(samples);
-        }
-
-        private static StarTip ToTip(float x, float y) => new StarTip(.5f + (x - 50) * XScale, .5f + (y - 50) * YScale);
-    }
-
-    internal sealed class StarGuideDrawing
-    {
-        public StarGuideStroke[] Strokes { get; }
-        public float Length { get; }
-
-        private StarGuideDrawing(params StarGuideStroke[] strokes)
-        {
-            Strokes = strokes;
-            foreach (var stroke in strokes) Length += stroke.Length;
-        }
-
-        public float Progress(int stroke, float offset)
-        {
-            for (int i = 0; i < stroke; i++) offset += Strokes[i].Length;
-            return offset / Length;
-        }
-
-        // The array order is part of the save format. Append new designs at the end.
+        // Only landmarks are authored. Every point between them comes from the player's hand.
+        // The ordering of the nine drawings is used by existing saved games.
         private static readonly StarGuideDrawing[] Drawings =
         {
             // Smile
-            new StarGuideDrawing(Oval(50, 50, 38, 38), Oval(36, 42, 2, 3), Oval(64, 42, 2, 3),
-                Path(31,59, 38,66, 50,70, 62,66, 69,59)),
+            new StarGuideDrawing(Oval(50, 50, 38, 38), Path(36,42), Path(64,42),
+                Path(31,59, 39,67, 50,71, 61,67, 69,59)),
             // Wink
-            new StarGuideDrawing(Oval(50, 50, 38, 38), Oval(35, 42, 2, 3),
-                Path(57,44, 64,39, 72,43), Path(34,62, 46,70, 59,67, 70,57)),
+            new StarGuideDrawing(Oval(50, 50, 38, 38), Path(35,42),
+                Path(56,44, 64,39, 73,43), Path(33,61, 45,70, 59,67, 71,57)),
             // Whale with a spout
-            new StarGuideDrawing(Path(13,49, 17,39, 29,32, 44,30, 59,35, 71,43, 79,45, 86,36, 95,34,
-                    92,44, 85,50, 92,56, 96,64, 86,64, 77,55, 69,57, 60,67, 46,73, 30,71, 18,64, 13,49),
-                Oval(31, 46, 2, 2.5f), Path(15,55, 22,59, 30,57), Path(44,27, 39,19, 30,17),
-                Path(45,26, 47,16, 54,13)),
+            new StarGuideDrawing(Path(13,49, 22,35, 42,29, 61,35, 77,45, 89,35, 96,34, 86,50,
+                    96,64, 86,64, 77,55, 63,65, 46,73, 27,70, 17,61, 13,49),
+                Path(31,45), Path(16,55, 23,59, 32,56), Path(44,27, 39,19, 30,17), Path(46,26, 48,17, 56,13)),
             // Cat
-            new StarGuideDrawing(Path(33,34, 21,16, 16,14, 16,26, 19,43, 15,57, 18,70, 31,80, 50,84,
-                    69,80, 82,70, 85,57, 81,43, 84,26, 84,14, 79,16, 67,34, 50,29, 33,34),
-                Oval(34, 53, 2, 3), Oval(66, 53, 2, 3), Path(44,63, 50,67, 56,63, 44,63),
-                Path(17,65, 6,62), Path(83,65, 94,62)),
+            new StarGuideDrawing(Path(33,34, 16,14, 19,43, 15,59, 22,74, 36,81, 50,84, 65,81, 79,74,
+                    85,59, 81,43, 84,14, 67,34, 50,29, 33,34),
+                Path(34,53), Path(66,53), Path(44,63, 50,68, 56,63, 44,63), Path(17,65, 6,62), Path(83,65, 94,62)),
             // Rabbit
-            new StarGuideDrawing(Path(34,43, 27,28, 26,13, 32,8, 40,12, 45,25, 46,38, 54,38, 55,25, 60,12,
-                    68,8, 74,13, 73,28, 66,43, 77,50, 82,64, 76,78, 63,86, 50,88, 37,86, 24,78, 18,64, 23,50, 34,43),
-                Oval(36, 60, 2, 3), Oval(64, 60, 2, 3), Path(44,71, 50,75, 56,71)),
+            new StarGuideDrawing(Path(34,43, 27,26, 28,12, 36,8, 44,23, 46,38, 54,38, 56,23, 64,8,
+                    72,12, 73,26, 66,43, 79,54, 81,68, 70,82, 50,88, 30,82, 19,68, 21,54, 34,43),
+                Path(36,60), Path(64,60), Path(43,70, 50,76, 57,70)),
             // Fish
-            new StarGuideDrawing(Path(11,52, 20,42, 34,34, 50,34, 66,40, 75,46, 91,35, 92,43, 88,52,
-                    92,61, 91,69, 75,58, 66,64, 50,70, 34,70, 20,62, 11,52),
-                Oval(29, 50, 2, 3), Path(42,41, 48,52, 42,63)),
+            new StarGuideDrawing(Path(11,52, 25,38, 47,33, 65,39, 75,46, 92,34, 89,52,
+                    92,70, 75,58, 64,66, 47,71, 25,66, 11,52), Path(29,50), Path(42,41, 48,52, 42,63)),
             // Apple
-            new StarGuideDrawing(Path(50,31, 40,26, 26,30, 17,42, 18,60, 26,78, 39,86, 50,82,
-                    61,86, 74,78, 82,60, 83,42, 74,30, 60,26, 50,31),
-                Path(50,32, 48,19, 51,13), Path(50,23, 58,13, 71,12, 64,23, 50,23)),
+            new StarGuideDrawing(Path(50,31, 38,25, 25,30, 17,44, 21,65, 30,81, 42,86, 50,82,
+                    59,86, 71,81, 79,65, 83,44, 75,30, 62,25, 50,31),
+                Path(50,32, 48,20, 51,12), Path(51,23, 60,14, 72,11, 65,22, 51,23)),
             // Pear
-            new StarGuideDrawing(Path(50,21, 61,25, 67,39, 74,51, 82,64, 82,75, 74,84, 61,89,
-                    50,91, 37,89, 24,83, 17,74, 18,63, 26,50, 33,38, 39,25, 50,21),
-                Path(50,22, 52,13, 57,8), Path(52,17, 43,10, 34,10, 41,18, 52,17)),
+            new StarGuideDrawing(Path(50,21, 61,26, 67,41, 79,58, 82,74, 72,86, 50,92,
+                    28,86, 18,74, 21,58, 33,41, 39,26, 50,21),
+                Path(50,22, 52,13, 58,7), Path(52,17, 44,10, 34,10, 41,18, 52,17)),
             // Strawberry
-            new StarGuideDrawing(Path(50,30, 39,24, 27,26, 17,34, 16,46, 24,62, 35,76, 45,87,
-                    50,90, 55,87, 65,76, 76,62, 84,46, 83,34, 73,26, 61,24, 50,30),
-                Path(32,29, 28,18, 38,19, 46,25, 50,13, 54,25, 62,19, 72,18, 68,29),
-                Path(34,46, 36,50), Path(50,43, 50,48), Path(66,46, 64,50),
-                Path(44,61, 45,65), Path(56,61, 55,65), Path(50,72, 50,75))
+            new StarGuideDrawing(Path(50,30, 36,24, 23,28, 16,39, 19,54, 34,75, 50,90,
+                    66,75, 81,54, 84,39, 77,28, 64,24, 50,30),
+                Path(32,29, 28,18, 40,23, 50,13, 60,23, 72,18, 68,29),
+                Path(35,48), Path(50,43), Path(65,48), Path(44,62), Path(57,62), Path(50,74))
         };
 
         public static int Count => Drawings.Length;
         public static StarGuideDrawing Get(int id) => (uint)id < Drawings.Length ? Drawings[id] : null;
-        private static StarGuideStroke Oval(float x, float y, float rx, float ry) => StarGuideStroke.Oval(x, y, rx, ry);
-        private static StarGuideStroke Path(params int[] points) => StarGuideStroke.Path(points);
+
+        private static StarTip[] Oval(float x, float y, float rx, float ry)
+        {
+            const int landmarks = 12;
+            var points = new StarTip[landmarks + 1];
+            for (int i = 0; i < landmarks; i++)
+            {
+                double angle = 2 * Math.PI * i / landmarks - Math.PI / 2;
+                points[i] = ToTip(x + rx * (float)Math.Cos(angle), y + ry * (float)Math.Sin(angle));
+            }
+            points[landmarks] = points[0];
+            return points;
+        }
+
+        private static StarTip[] Path(params int[] coordinates)
+        {
+            var points = new StarTip[coordinates.Length / 2];
+            for (int i = 0; i < points.Length; i++) points[i] = ToTip(coordinates[2 * i], coordinates[2 * i + 1]);
+            return points;
+        }
+
+        private static StarTip ToTip(float x, float y) => new StarTip(.5f + (x - 50) * XScale, .5f + (y - 50) * YScale);
     }
 }

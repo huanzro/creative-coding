@@ -1,6 +1,7 @@
 /* ARTISTIC RATIONALE
  * The visitor steers a continuous line with their index finger. A touch grows a pattern from the line.
- * The brush travels forward at its cruising speed and picks up speed with the visitor's voice.
+ * Voice carries the brush farther into the scene. Violet fireflies mark sparse destinations
+ * in depth while the visitor's detours stay in the drawing.
  */
 using System;
 using System.Collections.Generic;
@@ -51,7 +52,9 @@ namespace Echoes
     {
         public const float MinimumStarCruiseSpeed = .25f, DefaultStarCruiseSpeed = .72f, MaximumStarCruiseSpeed = 1.65f;
         private const float StarVoiceFloor = .075f, StarAudioBoost = 1.50f;
-        private const float GuideLead = .039f, GuideReach = .073f;
+        private const float GuideEarlyContact = .11f, GuideReach = .050f;
+        private const int MaxGuideSamples = 13500;
+        private static readonly StarTip StarCenter = new StarTip(.5f, .5f);
         public const float StarMaxSpeed = MaximumStarCruiseSpeed + StarAudioBoost;
         public const float StarFinaleDistance = StarMaxSpeed * 30f;
         public const float StarFinaleDuration = 14f;
@@ -60,9 +63,10 @@ namespace Echoes
         private readonly float[] lastStampAt = new float[2];
         private float starCruiseSpeed = DefaultStarCruiseSpeed;
         private float starFinaleAge = -1;
-        private int starGuideId = -1, starGuideStroke;
-        private float starGuideOffset;
-        private bool starGuideArmed;
+        private readonly List<StarGuideSample> starGuideInk = new List<StarGuideSample>();
+        private int starGuideId = -1, starGuideWaypoint;
+        private float starGuideDepth, starGuideLitAt;
+        private bool starGuideTracking, starGuideReconnecting;
 
         public bool InStars => Chapter == 2 && Lesson < 0;
         public int StarPaper { get; private set; }
@@ -71,9 +75,19 @@ namespace Echoes
         public StarDrawingMode StarMode { get; private set; }
         internal bool StarAllowsTouch => !InStars || !StarFinaleActive && StarMode != StarDrawingMode.Guided;
         internal StarGuideDrawing StarGuide => StarMode == StarDrawingMode.Guided ? StarGuideDrawing.Get(starGuideId) : null;
-        public StarTip StarGuideTarget => StarGuideAhead(0);
-        internal bool StarGuideReady => StarPointer.Valid && StarGuideTarget.Valid &&
-            StarGuideStroke.DistanceSquared(StarPointer, StarGuideTarget) <= GuideReach * GuideReach;
+        private StarGuideWaypoint GuideGoal => StarGuide != null && starGuideWaypoint < StarGuide.Waypoints.Length
+            ? StarGuide.Waypoints[starGuideWaypoint] : default;
+        public StarTip StarGuideTarget => GuideGoal.Tip;
+        public float StarGuideTargetDepth => starGuideDepth;
+        internal StarTip StarGuideAim { get; private set; }
+        internal bool StarGuidePenDown => StarGuideTarget.Valid && !GuideGoal.StartsStroke;
+        internal IReadOnlyList<StarGuideSample> StarGuideInk => starGuideInk;
+        internal int StarGuideSamplesRemoved { get; private set; }
+        internal float StarGuideArrivalAt { get; private set; }
+        internal StarGuideSample StarGuideArrival { get; private set; }
+        private float GuideLateContact => Math.Max(.29f, StarSpeed * .21f);
+        internal float StarGuideLight => Clamp((Time - starGuideLitAt) / .27f) *
+            Clamp((starGuideDepth + GuideLateContact - Distance) / .22f);
         public bool StarFinaleActive => InStars && starFinaleAge >= 0;
         public float StarFinaleAge => StarFinaleActive ? starFinaleAge : -1;
         public float StarCruiseSpeed
@@ -94,9 +108,8 @@ namespace Echoes
                 if (StarMode == StarDrawingMode.Choosing) return "A · 自由作画　　B · 跟随紫光绘图";
                 if (StarMode == StarDrawingMode.Guided)
                 {
-                    if (!starGuideArmed && starGuideStroke > 0) return "移向下一处紫光，继续描绘。";
-                    if (!StarPointer.Valid) return "伸出食指，或按住鼠标拖到紫光。";
-                    return StarGuideReady ? "沿着紫光前进，发声可加速。" : "把指尖移到紫光处，继续描绘。";
+                    if (!StarPointer.Valid) return "伸出食指或按住鼠标，引导精灵飞向紫色萤火。";
+                    return StarGuidePenDown ? "飞向下一只紫萤。发声可加速。" : "飞到紫萤旁，从那里落笔。";
                 }
                 if (StarLastStamp > 0 && PoseTime - LastTouch < 1.35f)
                     return StarLastStamp <= StarMotifs.PerGroup ? "A · 流线正在展开" : "B · 星纹正在展开";
@@ -116,27 +129,13 @@ namespace Echoes
             return motif != 0;
         }
 
-        internal StarTip StarGuideAhead(float extra)
-        {
-            var guide = StarGuide;
-            if (guide == null || starGuideStroke >= guide.Strokes.Length) return default;
-            var stroke = guide.Strokes[starGuideStroke];
-            float lookAhead = starGuideArmed ? GuideLead : 0;
-            return stroke.At(starGuideOffset + lookAhead + extra);
-        }
-
-        internal float DrawnLength(int stroke) => stroke < starGuideStroke ? StarGuide.Strokes[stroke].Length :
-            stroke == starGuideStroke ? starGuideOffset : 0;
-
         private void StartStar()
         {
             StarPaper++;
             starFinaleAge = -1;
             StarSpeed = 0;
             StarMode = StarDrawingMode.Choosing;
-            starGuideStroke = 0;
-            starGuideOffset = 0;
-            starGuideArmed = false;
+            ResetStarGuide();
             StarLastStamp = 0;
             StarPointer = default;
             LastSpin = LastRelease = float.NegativeInfinity;
@@ -150,17 +149,29 @@ namespace Echoes
             Started = true;
         }
 
+        private void ResetStarGuide()
+        {
+            starGuideWaypoint = 0;
+            starGuideDepth = starGuideLitAt = 0;
+            starGuideTracking = starGuideReconnecting = false;
+            StarGuideAim = StarCenter;
+            StarGuideArrivalAt = float.NegativeInfinity;
+            StarGuideSamplesRemoved = 0;
+            starGuideInk.Clear();
+        }
+
         private bool StarsTouch(int option)
         {
             if (!StarAllowsTouch) return false;
             if (StarMode == StarDrawingMode.Choosing)
             {
                 StarMode = option == 0 ? StarDrawingMode.Free : StarDrawingMode.Guided;
-                if (StarMode == StarDrawingMode.Free) StarSpeed = starCruiseSpeed;
-                else
+                StarSpeed = starCruiseSpeed;
+                if (StarMode == StarDrawingMode.Guided)
                 {
                     int next = forestRandom.Next(starGuideId < 0 ? StarGuideDrawing.Count : StarGuideDrawing.Count - 1);
                     starGuideId = starGuideId >= 0 && next >= starGuideId ? next + 1 : next;
+                    PlaceStarGuide();
                 }
                 Revision++;
                 return true;
@@ -187,16 +198,13 @@ namespace Echoes
             if (StarMode == StarDrawingMode.Choosing) return;
             float pressure = Clamp((Voice - StarVoiceFloor) / (1 - StarVoiceFloor));
             float target = starCruiseSpeed + StarAudioBoost * (float)Math.Pow(pressure, .80);
-            bool following = StarMode == StarDrawingMode.Guided;
-            bool nearGuide = following && StarGuideReady;
-            if (following && !nearGuide) target = 0;
             float difference = target - StarSpeed;
             float step = dt * (difference >= 0 ? 4.8f : 7.6f);
             StarSpeed += Math.Max(-step, Math.Min(step, difference));
             Distance += StarSpeed * dt;
-            if (following)
+            if (StarMode == StarDrawingMode.Guided)
             {
-                if (nearGuide) TraceStarGuide(dt);
+                FollowStarGuide(dt);
                 return;
             }
             if (Distance >= StarFinaleDistance)
@@ -209,30 +217,77 @@ namespace Echoes
             Progress = Distance / StarFinaleDistance;
         }
 
-        private void TraceStarGuide(float dt)
+        private void PlaceStarGuide()
         {
-            StarGuideDrawing guide = StarGuide;
-            if (!starGuideArmed)
+            var goal = GuideGoal;
+            float lateral = (float)Math.Sqrt(StarGuideDrawing.DistanceSquared(StarGuideAim, goal.Tip));
+            float timeToSteer = (goal.StartsStroke ? .74f : .58f) + 1.55f * lateral;
+            float pace = .73f + .56f * Math.Max(0, StarSpeed - .73f);
+            starGuideDepth = Distance + Math.Max(.42f, timeToSteer * pace);
+            starGuideLitAt = Time;
+        }
+
+        private void FollowStarGuide(float dt)
+        {
+            if (StarPointer.Valid)
             {
-                starGuideArmed = true;
+                float gap = StarGuideDrawing.DistanceSquared(StarGuideAim, StarPointer);
+                if (!starGuideTracking && gap > .045f * .045f) starGuideReconnecting = true;
+                float mix = starGuideReconnecting ? 1 - (float)Math.Exp(-37f * dt) : 1;
+                StarGuideAim = new StarTip(StarGuideAim.X + (StarPointer.X - StarGuideAim.X) * mix,
+                    StarGuideAim.Y + (StarPointer.Y - StarGuideAim.Y) * mix);
+                if (gap < .012f * .012f) starGuideReconnecting = false;
+            }
+            starGuideTracking = StarPointer.Valid;
+
+            var goal = GuideGoal;
+            float delta = Distance - starGuideDepth;
+            float reach = (goal.IsDot ? .043f : GuideReach) + .014f * Clamp(delta / GuideLateContact);
+            bool reached = StarPointer.Valid && delta >= -GuideEarlyContact && delta <= GuideLateContact &&
+                StarGuideDrawing.DistanceSquared(StarGuideAim, goal.Tip) <= reach * reach;
+            if (!goal.StartsStroke || reached) RecordStarGuide(goal.Stroke, reached);
+            if (!reached)
+            {
+                if (delta > GuideLateContact) PlaceStarGuide();
                 return;
             }
-            float length = guide.Strokes[starGuideStroke].Length;
-            float pace = Math.Min(.29f, .085f + StarSpeed * .12f);
-            starGuideOffset = Math.Min(length, starGuideOffset + pace * dt);
-            if (starGuideOffset >= length)
+
+            StarGuideArrivalAt = Time;
+            StarGuideArrival = starGuideInk[starGuideInk.Count - 1];
+            starGuideWaypoint++;
+            Progress = starGuideWaypoint / (float)StarGuide.Waypoints.Length;
+            if (starGuideWaypoint < StarGuide.Waypoints.Length) PlaceStarGuide();
+            else
             {
-                starGuideStroke++;
-                starGuideOffset = 0;
-                starGuideArmed = false;
+                starFinaleAge = 0;
+                StarSpeed = 0;
                 Revision++;
-                if (starGuideStroke == guide.Strokes.Length)
-                {
-                    starFinaleAge = 0;
-                    StarSpeed = 0;
-                }
             }
-            Progress = guide.Progress(starGuideStroke, starGuideOffset);
+        }
+
+        private void RecordStarGuide(int stroke, bool reached)
+        {
+            if (!reached && starGuideInk.Count > 0)
+            {
+                var last = starGuideInk[starGuideInk.Count - 1];
+                if (Distance - last.depth < .076f &&
+                    StarGuideDrawing.DistanceSquared(StarGuideAim, new StarTip(last.x, last.y)) < .009f * .009f) return;
+            }
+            if (starGuideInk.Count >= MaxGuideSamples)
+            {
+                // Reduce sampling density near the oldest part of a very long drawing. Keep stroke ends.
+                int early = starGuideInk.Count / 3, kept = 1;
+                for (int i = 1; i < early; i++)
+                {
+                    var point = starGuideInk[i];
+                    if ((i & 1) == 0 || point.stroke != starGuideInk[i - 1].stroke || point.stroke != starGuideInk[i + 1].stroke)
+                        starGuideInk[kept++] = point;
+                }
+                int removed = early - kept;
+                starGuideInk.RemoveRange(kept, removed);
+                StarGuideSamplesRemoved += removed;
+            }
+            starGuideInk.Add(new StarGuideSample(StarGuideAim, Distance, stroke));
         }
 
         private void RetryStar()
@@ -262,14 +317,15 @@ namespace Echoes
             var guide = StarMode == StarDrawingMode.Guided ? StarGuideDrawing.Get(checkpoint.starGuideId) : null;
             if (guide != null)
             {
-                Distance = checkpoint.starDepth;
                 starGuideId = checkpoint.starGuideId;
-                starGuideStroke = Math.Max(0, Math.Min(checkpoint.starGuideStroke, guide.Strokes.Length));
-                float savedOffset = checkpoint.starGuideOffset;
-                starGuideOffset = starGuideStroke < guide.Strokes.Length && savedOffset >= 0
-                    ? Math.Min(savedOffset, guide.Strokes[starGuideStroke].Length) : 0;
-                Progress = guide.Progress(starGuideStroke, starGuideOffset);
-                if (starGuideStroke == guide.Strokes.Length) starFinaleAge = 0;
+                StarSpeed = starCruiseSpeed;
+                // Older guides recorded a position on an authored curve, so there is no hand-drawn ink to restore.
+                if (checkpoint.version < 13 || !RestoreStarGuide(checkpoint, guide))
+                {
+                    ResetStarGuide();
+                    Distance = Time = PoseTime = 0;
+                    PlaceStarGuide();
+                }
                 return;
             }
             StarMode = StarDrawingMode.Free;
@@ -280,6 +336,43 @@ namespace Echoes
                 StarSpeed = 0;
             }
             Progress = Distance / StarFinaleDistance;
+        }
+
+        private bool RestoreStarGuide(JourneyCheckpoint checkpoint, StarGuideDrawing guide)
+        {
+            int visited = checkpoint.starGuideWaypoint;
+            var ink = checkpoint.starGuideInk;
+            var aim = new StarTip(checkpoint.starGuideAimX, checkpoint.starGuideAimY);
+            float depth = checkpoint.starDepth, anchor = checkpoint.starGuideDepth;
+            if ((uint)visited > guide.Waypoints.Length || !aim.Valid ||
+                !(anchor >= 0 && anchor <= depth + 6) || visited < guide.Waypoints.Length && anchor < depth - 1 ||
+                (ink?.Length ?? 0) > MaxGuideSamples) return false;
+            int expected = visited > 0 ? guide.Waypoints[visited - 1].Stroke : -1;
+            int stroke = -1;
+            float previousDepth = 0;
+            if (ink != null)
+                foreach (var point in ink)
+                {
+                    if (!(point.depth >= previousDepth && point.depth <= depth && new StarTip(point.x, point.y).Valid) ||
+                        point.stroke < 0 || point.stroke < stroke || point.stroke > stroke + 1) return false;
+                    stroke = point.stroke;
+                    previousDepth = point.depth;
+                }
+            if (stroke != expected) return false;
+
+            Distance = depth;
+            StarGuideAim = aim;
+            starGuideWaypoint = visited;
+            starGuideDepth = anchor;
+            starGuideLitAt = Time;
+            if (ink != null) starGuideInk.AddRange(ink);
+            Progress = visited / (float)guide.Waypoints.Length;
+            if (visited == guide.Waypoints.Length)
+            {
+                starFinaleAge = 0;
+                StarSpeed = 0;
+            }
+            return true;
         }
     }
 }

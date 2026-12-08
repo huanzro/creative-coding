@@ -8,13 +8,14 @@ namespace Echoes
     internal sealed class StarFinaleArtwork : IDisposable
     {
         private const int Width = 1600, Height = 900;
+        private static readonly Quaternion GuideSideView = Quaternion.Euler(9, -56, -4);
         private readonly Quaternion printAngle;
         private readonly Vector3 printRight, printUp, printForward;
         private readonly Material material;
         private readonly Mesh paths;
         private readonly CommandBuffer render;
         private readonly RenderTexture canvas;
-        private Vector3 printCenter;
+        private Vector3 printCenter, guideExtents;
         private Vector2 printScale;
         private float wideDistance;
         private float lastSeconds = -1, lastBrightness;
@@ -74,11 +75,21 @@ namespace Echoes
                 }
             }
 
-            if (frame.guided && frame.marks != null)
+            if (frame.guided && frame.guidedArtwork != null)
             {
-                foreach (StarInkMark stroke in frame.marks)
+                foreach (StarInkMark stroke in frame.guidedArtwork)
                 {
-                    StarRibbonRenderer.SampleStroke(stroke.points, null, samples);
+                    if (stroke.points.Count == 1)
+                    {
+                        // A dot has the size of a nib and stays centered on the recorded touch.
+                        samples.Clear();
+                        for (int i = 0; i <= 12; i++)
+                        {
+                            float angle = i * (Mathf.PI / 6);
+                            samples.Add(stroke.origin + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0) * .031f);
+                        }
+                    }
+                    else StarRibbonRenderer.SampleStroke(stroke.points, null, samples);
                     AddPath(null, true);
                 }
             }
@@ -109,6 +120,7 @@ namespace Echoes
                 float uniform = Mathf.Min(1.65f / Mathf.Max(.08f, bounds.size.x),
                     1.40f / Mathf.Max(.08f, bounds.size.y * StarInkSpace.Aspect));
                 printScale = new Vector2(uniform, uniform * StarInkSpace.Aspect);
+                guideExtents = bounds.extents;
             }
             else
             {
@@ -118,7 +130,6 @@ namespace Echoes
             }
             wideDistance = bounds.extents.z + 1.31f * Mathf.Max(bounds.extents.x / (StarInkSpace.Aspect / (2 * StarProjection.Focal)),
                 bounds.extents.y * 2 * StarProjection.Focal);
-            if (frame.guided) wideDistance = Mathf.Max(1.15f * StarInkSpace.PerformerDepth, wideDistance);
 
             var mesh = new Mesh { name = "Complete Star Sea ink", indexFormat = IndexFormat.UInt32, hideFlags = HideFlags.HideAndDontSave };
             mesh.SetVertices(locations);
@@ -140,11 +151,19 @@ namespace Echoes
             lastSeconds = seconds;
             lastBrightness = brightness;
             lastPrint = print;
-            float orbit = print ? 1 : OpeningStoryboard.Ease(1.75f, 7.4f, seconds);
-            float paper = print ? 1 : OpeningStoryboard.Ease(7.05f, 9.40f, seconds);
+            float orbit = print ? 1 : OpeningStoryboard.Ease(1.75f, frame.guided ? 5.45f : 7.4f, seconds);
+            float paper = print ? 1 : OpeningStoryboard.Ease(frame.guided ? 7.45f : 7.05f, 9.40f, seconds);
             Quaternion rotation = Quaternion.Slerp(Quaternion.identity, printAngle, orbit);
+            float distance = wideDistance;
+            if (frame.guided)
+            {
+                float turn = print ? 0 : OpeningStoryboard.Ease(1.90f, 5.38f, seconds) *
+                    (1 - OpeningStoryboard.Ease(5.60f, 8.62f, seconds));
+                rotation = Quaternion.Slerp(Quaternion.identity, GuideSideView, turn);
+                distance = GuideFrameDistance(rotation);
+            }
             Vector3 target = Vector3.Lerp(frame.cursor, printCenter, orbit);
-            float radius = Mathf.Lerp(StarInkSpace.PerformerDepth, wideDistance, orbit);
+            float radius = Mathf.Lerp(StarInkSpace.PerformerDepth, distance, orbit);
             Vector3 forward = rotation * Vector3.forward;
             Vector3 eye = target - forward * radius;
             float gain = Mathf.Lerp(.66f, brightness, OpeningStoryboard.Ease(9.10f, 12f, seconds));
@@ -156,8 +175,9 @@ namespace Echoes
             material.SetVector("_PrintCenter", printCenter);
             material.SetVector("_PrintRight", printRight * printScale.x);
             material.SetVector("_PrintUp", printUp * printScale.y);
+            float finishedWidth = frame.guided ? .0095f : .0078f;
             material.SetVector("_Ink", new Vector4(StarProjection.Focal * 2 / StarInkSpace.Aspect, StarProjection.Focal * 2,
-                StarInkSpace.Aspect, Mathf.Lerp(.012f, .0078f, paper)));
+                StarInkSpace.Aspect, Mathf.Lerp(.012f, finishedWidth, paper)));
             var previous = RenderTexture.active;
             Graphics.Blit(Texture2D.blackTexture, canvas, material, 0);
             if (paths.vertexCount > 0)
@@ -169,6 +189,16 @@ namespace Echoes
             }
             RenderTexture.active = previous;
             return canvas;
+        }
+
+        private float GuideFrameDistance(Quaternion view)
+        {
+            float Extent(Vector3 axis) => Vector3.Dot(guideExtents,
+                new Vector3(Mathf.Abs(axis.x), Mathf.Abs(axis.y), Mathf.Abs(axis.z)));
+            float halfWidth = Extent(view * Vector3.right), halfHeight = Extent(view * Vector3.up);
+            float safe = Extent(view * Vector3.forward) +
+                1.35f * Mathf.Max(halfWidth / StarInkSpace.Aspect, halfHeight) * 2 * StarProjection.Focal;
+            return Mathf.Max(StarInkSpace.PerformerDepth * 1.15f, safe);
         }
 
         public byte[] MakePng(StarInkFrame frame)
