@@ -120,7 +120,7 @@ namespace Echoes
         public RuinFindView[] ruinFinds;
         public float starTipX, starTipY, starThrust;
         public bool starPointing;
-        public bool closed;
+        public bool closed, practiceOpening;
 
         public static SpiritFrame Read(Journey journey, int cast = 0)
         {
@@ -159,8 +159,9 @@ namespace Echoes
             altitude = journey.Flight.Height, verticalSpeed = journey.Flight.Speed, glide = journey.Flight.Glide,
             releaseAltitude = journey.ReleaseAltitude,
             openingTime = journey.IsOpening ? journey.OpeningTime : -1,
+            practiceOpening = journey.IsOpening && journey.OpeningFromPractice,
             closed = journey.Gesture == Hand.Fist,
-            forest = journey.InForest, forestAirborne = journey.ForestAirborne,
+            forest = journey.InForest, forestAirborne = journey.ForestAirborne || journey.PracticeAirborne,
             forestMaze = journey.ForestMazeActive, forestMazeSpeed = journey.LeftMazeApproach ? journey.ForestFlightSpeed : journey.ForestMazeSpeed,
             forestMazeHeading = journey.ForestMazeHeading, forestHeightCeiling = journey.ForestHeightLimit,
             forestMachineShaft = journey.InForest && journey.Section==ForestSection.Shaft,
@@ -193,7 +194,7 @@ namespace Echoes
             starTipX = journey.StarPointer.X, starTipY = journey.StarPointer.Y,
             starThrust = journey.StarSpeed / Journey.StarMaxSpeed, starPointing = journey.StarPointer.Valid,
             releaseAge = Age(journey.PoseTime, journey.LastRelease, 2.2f),
-            turnAge = journey.ShowFlightTurn ? Age(journey.PoseTime, journey.LastSpin, 1.35f) : -1,
+            turnAge = journey.ShowFlightTurn ? Age(journey.PoseTime, journey.LastSpin, SpiritFlight.TurnDuration+.10f) : -1,
             touchAge = Age(journey.PoseTime, journey.LastTouch, .95f)
         };
 

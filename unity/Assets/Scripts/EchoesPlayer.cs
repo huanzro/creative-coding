@@ -126,7 +126,6 @@ namespace Echoes
             ReadCompanionCommand();
 #endif
             journey.MeasureRuinPassage = MeasureRuinPassage;
-            view.UseWorld = PlayerPrefs.GetInt("EchoesUnity.World3D", 1) != 0;
             view.ScreenBrightness = PlayerPrefs.GetFloat(BrightnessKey, ProjectionLighting.DefaultValue);
             view.BackgroundBrightness = PlayerPrefs.GetFloat(BackgroundBrightnessKey, ProjectionLighting.DefaultValue);
             view.ForestSpiderBrightness = PlayerPrefs.GetFloat(SpiderBrightnessKey, ProjectionLighting.DefaultValue);
@@ -277,7 +276,8 @@ namespace Echoes
         {
             Vector2? anchor = view.StageProjectionAnchor;
             string message = journey.InStars ? journey.StarInstruction : journey.InRuins
-                ? EchoesView.RuinPlayerMessage(journey) : journey.Message;
+                ? EchoesView.RuinPlayerMessage(journey) : journey.InPractice
+                    ? EchoesView.PracticeGuide(journey).Instruction : journey.Message;
             if (journey.ForestMazeWalkArea && journey.Phase == Stage.ForestExplore && string.IsNullOrEmpty(message))
                 message = Journey.MazeWalkHint;
             return new Frame {
@@ -290,7 +290,7 @@ namespace Echoes
                 english = EchoesLocale.English, hasStageActor = anchor.HasValue, stageActor = anchor.GetValueOrDefault(),
                 waiting = !journey.InStars && (!inputReady || !journey.Started && journey.Phase != Stage.RuinRetry),
                 paused = paused, preview = preview,
-                title = EchoesLocale.Text(journey.IsOpening ? "序幕" : journey.Lesson >= 0 ? "回声庭院 · 试玩" : Titles[journey.Chapter]),
+                title = EchoesLocale.Text(journey.IsOpening ? "序幕" : journey.InPractice ? "纸影林道 · 试玩" : Titles[journey.Chapter]),
                 message = !journey.IsOpening && !journey.InStars && journey.Phase != Stage.RuinRetry &&
                     !paused && inputReady && journey.Gesture == Hand.Missing
                     ? EchoesLocale.Text("请把手放回画面，张开手继续。") + " " + EchoesLocale.Text(message) : EchoesLocale.Text(message),
@@ -328,7 +328,7 @@ namespace Echoes
             SpiritFrame frame = projection ? remote.spirit : LocalSpirit;
             view.UpdateSpirit(frame);
             if (projection) return;
-            view.UpdateWorld(journey, frame, StageSplit, ShowProjectionCalibration);
+            view.UpdateWorld(journey, frame, StageSplit);
             SaveProgress(Time.unscaledTime);
             Publish();
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
@@ -379,16 +379,16 @@ namespace Echoes
             bool ruinEnding = journey.Phase == Stage.RuinRetry;
             bool ruinSurvey = journey.RuinRetryState == RuinRetryPhase.Survey;
 #if UNITY_EDITOR
-            if (!characterOnly || ShowProjectionCalibration)
+            if ((!characterOnly || ShowProjectionCalibration) && !journey.InPractice)
                 view.DrawEditorHud(heading, state.message, state.voice, journey.ForestMazeWalkArea, journey.InStars, ruinEnding, ruinSurvey);
 #else
             view.DrawControls(heading, state.message, state.left, state.right, state.voice,
                 option => Choose(option.ToString()), Select, () => Retry(""), () => Restore(""),
                 () => Pause(paused ? "0" : "1"), paused, characterOnly, journey.ForestMazeWalkArea,
-                journey.InForest || ruinSurvey || journey.CanSteerRuin,
+                journey.InPractice || journey.InForest || ruinSurvey || journey.CanSteerRuin,
                 journey.InStars, !ruinEnding || ruinSurvey || journey.RuinRetryState == RuinRetryPhase.Bargain,
                 ruinEnding, ruinSurvey,
-                ToggleSettings, settings ? DrawSettings : (Action<GUIStyle, GUIStyle>)null);
+                ToggleSettings, settings ? DrawSettings : (Action<GUIStyle, GUIStyle>)null, journey.InPractice);
 #endif
         }
 
@@ -468,15 +468,8 @@ namespace Echoes
                 PlayerPrefs.SetInt("EchoesUnity.Cast", cast);
                 PlayerPrefs.Save();
             }
-            bool world = LocaleGui.Toggle(new Rect(20, 305, 191, 27), view.UseWorld, "试玩使用三维背景");
             if (LocaleGui.Button(new Rect(219, 304, 133, 30), "森林调试断点", button)) forestDebugSettings = true;
             if (LocaleGui.Button(new Rect(363, 304, 139, 30), "遗迹撞墙断点", button)) StartRuinWallDebugPoint();
-            if (world != view.UseWorld)
-            {
-                view.UseWorld = world;
-                PlayerPrefs.SetInt("EchoesUnity.World3D", world ? 1 : 0);
-                PlayerPrefs.Save();
-            }
             if (LocaleGui.Button(new Rect(20, 539, 183, 27), EchoesLocale.English ? "中文" : "English", button))
             {
                 EchoesLocale.English = !EchoesLocale.English;
@@ -711,7 +704,7 @@ namespace Echoes
             bool ending = journey.Phase == Stage.RuinRetry;
             bool allowTouch = !paused && !journey.IsOpening && !journey.StarFinaleActive &&
                 (!ending || survey || journey.RuinRetryState == RuinRetryPhase.Bargain);
-            bool continuous = journey.InForest || survey || journey.CanSteerRuin;
+            bool continuous = journey.InPractice || journey.InForest || survey || journey.CanSteerRuin;
             view.DrawEditorOperator(viewport, ref scroll, state.left, state.right, allowTouch, continuous,
                 option => { editorTouch = option; Touch(option, false); }, ReleaseEditorTouch,
                 option => Touch(option, false), paused, () => Pause(paused ? "0" : "1"), () => Retry(""),
@@ -727,7 +720,7 @@ namespace Echoes
             view.StarWindow = active && size.x > 1 && size.y > 1
                 ? StarProjection.Window(size, sideways, lightReach) : StarProjection.DefaultWindow;
             if (changed && isActiveAndEnabled)
-                view.UpdateWorld(journey, LocalSpirit, StageSplit, ShowProjectionCalibration);
+                view.UpdateWorld(journey, LocalSpirit, StageSplit);
         }
 
         public void DrawCharacterWindow(Rect viewport, bool mirrored, bool sideways, float characterScale, float lightReach)
@@ -859,9 +852,10 @@ namespace Echoes
                 right |= editorTouch == 1 || (editorKeys & EditorRightKeys) != 0;
             }
 #endif
-            journey.SetMazeSteering(left, right);
-            journey.SetForestLateralInput(left, right);
             if (!touchesActive || preview) Array.Clear(browserTouch, 0, browserTouch.Length);
+            journey.SetMazeSteering(left, right);
+            journey.SetForestLateralInput(left || journey.InPractice && browserTouch[0],
+                right || journey.InPractice && browserTouch[1]);
             journey.SetRuinSteering(left || browserTouch[0], right || browserTouch[1]);
         }
 

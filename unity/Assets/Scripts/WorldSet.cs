@@ -57,7 +57,6 @@ namespace Echoes
             geometryParent = starBackdrop;
             BuildStars();
             geometryParent = root.transform;
-            BuildCourt();
             BuildFlies();
             shape = new WorldMesh(meshes);
             shape.Box(Vector3.zero, Vector3.one * 2, Quaternion.identity, Color.white);
@@ -142,33 +141,6 @@ namespace Echoes
             properties.SetFloat(StageCoverage, foreground ? 0 : excludeBloom ? .5f : 1);
             properties.SetFloat(StageLight, stageLight);
             renderer.SetPropertyBlock(properties);
-        }
-
-        private void BuildCourt()
-        {
-            var tiles = Geometry();
-            var brass = Geometry();
-            float start = -34;
-            for (int i = 0; i < 8; i++)
-            {
-                float z = start + i * 2.15f;
-                tiles.Box(new Vector3(0, .04f + i*.024f, z), new Vector3(4.6f, .33f, 2.08f),
-                    Quaternion.Euler(0, Mathf.Sin(i)*2,0), new Color(.28f,.40f,.37f));
-                if (i % 2 != 0) continue;
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    tiles.Box(new Vector3(side*2.55f,.64f,z),new Vector3(.43f,1.42f,.44f),Quaternion.identity,new Color(.24f,.34f,.30f));
-                    brass.Rock(new Vector3(side*2.55f,1.38f,z),new Vector3(.13f,.18f,.13f),new Color(.95f,.61f,.22f),i*.19f);
-                }
-            }
-            for (int i = 0; i < 3; i++)
-                Arch(tiles, 0, .1f, start + 6 + i*4.4f, 2.65f, 2.50f, .47f, .72f,
-                    new Color(.29f,.38f,.35f), 14);
-            Put("Court stairs and gateway",tiles,stone);
-            Put("Court lanterns",brass,glow);
-            for(int i=0;i<courtSeals.Length;i++)
-                courtSeals[i]=Lamp("Practice response "+(i+1), new Vector3(i==0?-1.1f:i==1?1.45f:.05f,1.23f+i*.15f,start+3+i*2.66f),
-                    .125f,Warm,.1f);
         }
 
         private void BuildForest()
@@ -402,6 +374,7 @@ namespace Echoes
             DisposeMachine();
             DisposeMaze();
             if (guideFont != null) UnityEngine.Object.Destroy(guideFont);
+            if (practicePaper != null) UnityEngine.Object.Destroy(practicePaper);
             UnityEngine.Object.Destroy(root);
             foreach(var mesh in meshes) UnityEngine.Object.Destroy(mesh);
             UnityEngine.Object.Destroy(stone);

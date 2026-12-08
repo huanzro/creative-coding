@@ -10,7 +10,6 @@ namespace Echoes
         private readonly Texture2D far, arches, flowers, ruins, stars, glow, ring;
         private readonly SpiritRig spirit;
         private EchoesWorld world;
-        public bool UseWorld { get; set; } = true;
         private readonly List<Vector3> traces = new List<Vector3>(140);
         private readonly List<Vector4> flightTrace = new List<Vector4>(70);
         private float flightAt = float.NegativeInfinity;
@@ -214,7 +213,7 @@ namespace Echoes
                 return;
             }
             var color = palette[journey.Chapter];
-            bool spatial = (UseWorld || frame.forest || frame.ruins || journey.InStars || previewWorld) && world != null && world.Ready;
+            bool spatial = world != null && world.Ready;
             if (spatial) Paint(new Rect(0,0,Width,Height),Color.white,world.Texture);
             else DrawLegacyBackground(journey, frame, color);
             if (journey.InStars)
@@ -231,7 +230,7 @@ namespace Echoes
             var center = spatial ? Vector2.Scale(world.ActorScreen,new Vector2(Width,Height)) : new Vector2(CenterX, CharacterY(frame.altitude));
             var origin = new Vector2(CenterX, CharacterY(frame.releaseAltitude));
             float actorSize = 162;
-            if ((frame.forest || frame.ruins) && spatial)
+            if ((frame.forest || frame.ruins || journey.InPractice) && spatial)
             {
                 origin = center + Vector2.up * Mathf.Clamp(frame.altitude - frame.releaseAltitude, -.7f, .7f) * 92;
                 actorSize = world.ActorBody;
@@ -246,7 +245,8 @@ namespace Echoes
             DrawCharacter(frame, center, origin, actorSize, false, 0, 1, !splitProjection && !spatial, strength);
             if (frame.forest)
                 DrawForestSwarm(frame, center, actorSize, false, 0, (splitProjection ? .33f : .94f) * overlayGain, !spatial);
-            else if (!frame.ruins) DrawLiveHandoff(frame, center, actorSize, false, 0, 1, (splitProjection ? .24f : 1) * overlayGain);
+            else if (!frame.ruins && !journey.InPractice)
+                DrawLiveHandoff(frame, center, actorSize, false, 0, 1, (splitProjection ? .24f : 1) * overlayGain);
             if (frame.forest)
             {
                 if (spatial && journey.ForestMazeGuideActive) DrawMazeGuide(journey);
@@ -439,14 +439,14 @@ namespace Echoes
             Action<int> choose, Action<string> select, Action retry, Action restore, Action pause, bool paused,
             bool characterOnly, bool mazeWalking, bool continuousTouch, bool stars, bool touchAvailable,
             bool ruinEnding, bool ruinSurvey,
-            Action toggleSettings, Action<GUIStyle, GUIStyle> settings)
+            Action toggleSettings, Action<GUIStyle, GUIStyle> settings, bool practice)
         {
             PrepareInterface();
             Matrix4x4 matrix = BeginFrame(StageViewport);
             if (characterOnly && settings == null) { EndFrame(matrix); return; }
             if (settings == null && LocaleGui.Button(new Rect(1065, 27, 186, 36), "游戏设置 · F1", button))
                 toggleSettings();
-            if (!ruinEnding)
+            if (!ruinEnding && !practice)
             {
                 Paint(new Rect(26, 22, 689, 100), new Color(.02f, .05f, .09f, .85f));
                 DrawStageText(new Rect(44, 30, 630, 40), heading, stageTitle);

@@ -56,15 +56,80 @@ namespace Echoes
 
         private void DrawPractice(Journey j)
         {
-            for (int i = 0; i < 3; i++)
+            var guide = PracticeGuide(j);
+            float opacity = j.PracticeStep == PracticeAction.Spin && j.PracticeActionComplete
+                ? 1-OpeningStoryboard.Ease(.16f,Journey.PracticeOutro,j.PracticeCompletionAge) : 1;
+            Color Fade(Color tint)
             {
-                float x = 493 + 145*i;
-                float fill = i < j.Lesson ? 1 : i == j.Lesson ? j.Progress : 0;
-                float pulse = .5f + .5f * Mathf.Sin(j.PoseTime*3.6f+i);
-                Knot(x, 545+12*Mathf.Sin(i*.95f),i==1?Mint:Amber,fill,i==j.Lesson?pulse*.42f:0);
+                tint.a *= opacity;
+                return tint;
             }
-            if (j.Lesson==2 && j.HintReady)
-                Stroke(new Vector2(557,524),new Vector2(719,516),4,Mint,.68f,glow);
+            // A soft shade improves contrast without covering the road or the character.
+            Paint(new Rect(-316,-131,1280,395),Fade(new Color(.018f,.043f,.039f,.80f)),glow);
+            string step = EchoesLocale.T($"动作 {j.Lesson + 1}/{Journey.PracticeActionCount}  ·  ",
+                $"Action {j.Lesson + 1}/{Journey.PracticeActionCount}  ·  ");
+            DrawStageText(new Rect(40,24,765,41),step+guide.Title,stageTitle,Fade(Color.white));
+            DrawStageText(new Rect(40,67,820,51),guide.Instruction,stageBody,Fade(j.PracticeActionComplete ? Mint : Color.white));
+            DrawStageText(new Rect(40,111,840,49),guide.Keys,stageBody,Fade(new Color(.87f,.94f,.89f)));
+            for (int i = 0; i < Journey.PracticeActionCount; i++)
+            {
+                float x = 40+i*47;
+                float fill = i < j.Lesson ? 1 : i == j.Lesson ? j.Progress : 0;
+                Paint(new Rect(x,164,41,4),Fade(new Color(.82f,.92f,.79f,i==j.Lesson?.40f:.22f)));
+                if(fill>0) Paint(new Rect(x,164,41*fill,4),Fade(i==j.Lesson && !j.PracticeActionComplete ? Amber : Mint));
+            }
+            string volume=EchoesLocale.T("声音能量","Voice energy")+$" {j.PoseVoice:P0}";
+            if (!j.PracticeActionComplete)
+            {
+                string target = j.PracticeStep switch
+                {
+                    PracticeAction.SoftVoice => $"{Journey.PracticeSoftVoiceMin:P0}–{Journey.PracticeSoftVoiceMax:P0}",
+                    PracticeAction.StrongVoice or PracticeAction.Spin => $"≥ {Journey.SpinVoice:P0}",
+                    _ => ""
+                };
+                if (target.Length>0) volume += EchoesLocale.T("   目标 ","   Target ") + target;
+            }
+            DrawStageText(new Rect(382,151,420,29),volume,stageBody,Fade(Color.white));
+        }
+
+        internal static (string Title, string Instruction, string Keys) PracticeGuide(Journey j)
+        {
+            string T(string zh,string en) => EchoesLocale.T(zh,en);
+            string jump=T("键盘 · 按住空格片刻再松开","Keyboard · Hold Space briefly, then release");
+            string relaunch=T("如果已经落地，握拳再张手重新起跳。","If you have landed, open a fist to take off again.");
+            var guide = j.PracticeStep switch
+            {
+                PracticeAction.Jump => (T("起跳向前","Take off"),
+                    T("先张手，再握拳片刻后张开。看精灵跃起、向前飞。","Show an open palm, close your hand briefly, then open it to fly."), jump),
+                PracticeAction.Glide => (T("滑翔","Glide"),
+                    T("保持张手。等下落时精灵展开双臂滑翔。","Keep your palm open as the spirit spreads their arms and glides down."), relaunch),
+                PracticeAction.SoftVoice => (T("轻声","Use a soft voice"),
+                    T("在空中保持张手，轻声哼唱约半秒。声音会让飞行加快。","Keep your palm open in the air and hum softly for half a second."),
+                    T("键盘 · 按住 Z。落地时先重新起跳。","Keyboard · Hold Z. If you have landed, take off again.")),
+                PracticeAction.StrongVoice => (T("发声加速","Speed up"),
+                    T("保持张手，把声音加大到舒适的音量，体验更快的飞行。","Keep your palm open and raise your voice comfortably to fly faster."),
+                    T("键盘 · 按住 X。落地时先重新起跳。","Keyboard · Hold X. If you have landed, take off again.")),
+                PracticeAction.Left => (T("向左移动","Move left"),
+                    T("按住左侧触觉键 A，让精灵向左移动。","Hold A to move the spirit left."),
+                    j.ForestLane < -.96f ? T("贴近左边时，先按 B 回到路中再试。","At the left edge, use B to move inward and try again.") :
+                    T("键盘 · 按住 A。落地后也能横移。","Keyboard · Hold A. You can move sideways on the ground.")),
+                PracticeAction.Right => (T("向右移动","Move right"),
+                    T("按住右侧触觉键 B，让精灵向右移动。","Hold B to move the spirit right."),
+                    j.ForestLane > .96f ? T("贴近右边时，先按 A 回到路中再试。","At the right edge, use A to move inward and try again.") :
+                    T("键盘 · 按住 B。松开会缓慢停下。","Keyboard · Hold B. Release it to ease to a stop.")),
+                _ => (T("旋转一圈","Make a full turn"),
+                    T("持续发声并握拳蓄光。等蓄好光，保持声音并张手。","Hum steadily and hold a fist. Once charged, open your hand while humming."),
+                    T("键盘 · 同时按住 X 和空格，蓄好后只松开空格。","Keyboard · Hold X and Space, then release only Space."))
+            };
+            if (j.PracticeActionComplete)
+                return (guide.Item1, T("动作完成","Action complete"), "");
+            if (j.PracticeIsTurning)
+                return (guide.Item1,T("正在旋转。等精灵转完一整圈。","Turning. Watch the spirit complete the full circle."),"");
+            if (j.PracticeTurnReady)
+                return (guide.Item1,T("光已蓄好。保持声音，张开手掌。","Charged. Keep humming and open your palm."),guide.Item3);
+            if (j.Started && j.Gesture == Hand.Missing && j.PracticeStep != PracticeAction.Left && j.PracticeStep != PracticeAction.Right)
+                return (guide.Item1,T("请把手放回画面，张开手后继续。","Bring your hand back into view and open your palm to continue."),guide.Item3);
+            return guide;
         }
 
         private void DrawForestClues(Journey j)
@@ -75,7 +140,7 @@ namespace Echoes
                 float y=541-i*44;
                 bool planted=j.Plants>i;
                 float pending=j.Phase==Stage.ForestPlant && i==j.Plants?j.Progress:0;
-                Knot(x,y,Amber,planted?1:pending,j.IsObserving?.54f:0);
+                Knot(x,y,Amber,planted?1:pending,0);
                 if (!planted) continue;
                 Vector2 from=new Vector2(x,y+7);
                 Vector2 to =new Vector2(i==0?511:770,579-i*13);

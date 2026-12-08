@@ -127,24 +127,58 @@ function PlantRoot($game, $lane, $height, $voice = .30) {
 $game=[Echoes.Journey]::new(100)
 Pose $game Fist 1 .3
 Assert ($game.Time -eq 0) 'A returning hand must open to start.'
-Pose $game Open .55 0
-Pose $game Fist .57 0
-Pose $game Open .05 0
-Assert ($game.Lesson -eq 1) 'The first lesson should advance after seeing hold and release.'
-Pose $game Open .74 .3
-Assert ($game.Lesson -eq 1) 'Soft sound alone should not fill the second sound mark.'
-Step $game .74 .7
-Assert ($game.Lesson -eq 2) 'Hear both voice ranges before the tactile trial.'
-[void]$game.Touch(0)
-Assert ($game.HintReady -and $game.Cue -eq 'Observe') 'A should show where the help would land.'
-[void]$game.Touch(1)
-Assert ($game.Cue -eq 'Assist') 'B should then demonstrate a single action.'
-Step $game 1.5 0
-Assert ($game.Phase -eq 'Prologue' -and !$game.Touch(0)) 'The stone stair should lead into the opening.'
+Pose $game Open .55 .7
+Assert ($game.PracticeStep -eq 'Jump' -and $game.Distance -eq 0) 'A loud sound alone cannot complete the jump or move a grounded player.'
+Launch-Gesture $game
+Step $game .64 0
+Assert ($game.PracticeStep -eq 'Glide' -and $game.Distance -gt 2) 'The detected jump really puts the player in flight down the practice road.'
+for ($i=0; $i -lt 120 -and $game.PracticeStep -eq 'Glide'; $i++) { $game.Step(.02,0) }
+Assert ($game.PracticeStep -eq 'SoftVoice' -and $game.Flight.Glide -gt .48) 'A real open-palm glide completes before the voice steps.'
+Step $game .33 .7
+Assert ($game.PracticeStep -eq 'SoftVoice' -and $game.Progress -eq 0) 'A loud sound is out of order in the soft voice step.'
+Launch-Gesture $game
+Step $game .95 .30
+Assert ($game.PracticeStep -eq 'StrongVoice') 'Soft voice during flight completes its own step.'
+Step $game .58 .30
+Assert ($game.PracticeStep -eq 'StrongVoice') 'The soft sound does not advance the loud demonstration.'
+Launch-Gesture $game
+Step $game .95 .70
+Assert ($game.PracticeStep -eq 'Left' -and [Single]::IsNegativeInfinity($game.LastSpin)) 'Voice acceleration precedes the rotation lesson.'
+$game.SetForestLateralInput($true,$false)
+Step $game .95 0
+Assert ($game.PracticeStep -eq 'Right' -and $game.ForestLane -lt -.20) 'A actually moves the spirit before the lesson completes.'
+$game.SetForestLateralInput($false,$true)
+Step $game 1.10 0
+$game.SetForestLateralInput($false,$false)
+Assert ($game.PracticeStep -eq 'Spin') 'B must move the spirit in the other direction before spin.'
+Launch-Gesture $game
+Step $game .55 .70
+Assert (!$game.PracticeIsTurning -and !$game.IsOpening) 'A quiet release followed by voice is insufficient to rotate.'
+Pose $game Fist .55 .70
+Assert ($game.PracticeTurnReady) 'A voiced fist charges the same release action used by flight.'
+$game.SetHand([Echoes.Hand]::Open)
+Step $game 1.12 .70
+Assert ($game.PracticeIsTurning -and !$game.IsOpening -and !$game.PracticeActionComplete) 'The whole turn must play before the opening.'
+for ($i=0; $i -lt 36; $i++) { $game.Step(.02,0,$false) }
+Assert ($game.Phase -eq 'Prologue' -and $game.OpeningFromPractice -and !$game.Touch(0)) 'Completing the full turn starts the woven opening.'
 $game.Step(.5, .7, $false)
 Assert ($game.OpeningTime -gt 0) 'The opening should advance independently of a missing sensor.'
 for ($frame = 0; $frame -lt 2500 -and $game.IsOpening; $frame++) { $game.Step(.02, 0) }
 Assert ($game.Phase -eq 'ForestExplore' -and $game.EnteredFromOpening) 'The opening should land in the first chapter.'
+
+$practice=[Echoes.Journey]::new(102)
+for ($i=0; $i -lt 36; $i++) {
+    Launch-Gesture $practice
+    Step $practice 1.32 0
+}
+Assert ($practice.Distance -gt 190 -and $practice.Phase -eq 'Tutorial' -and
+    $practice.PracticeStep -eq 'SoftVoice' -and $practice.ForestFeatures.Count -eq 0) 'The continuous practice road permits travel without obstacles, gates or timed promotion.'
+$practiceSave=$practice.Checkpoint
+Assert ($practice.Restore($practiceSave) -and $practice.PracticeStep -eq 'SoftVoice') 'A new save restores its active training step.'
+$practiceSave.version=11
+$practiceSave.lesson=2
+Assert ($practice.Restore($practiceSave) -and $practice.PracticeStep -eq 'Jump') 'An older courtyard save begins the new road at the jump lesson.'
+
 Pose $game Open .36 .7
 Assert ($game.ForestLights -eq 3) 'The forest begins with three companion lights.'
 $game.SetForestLateralInput($true,$false)
@@ -862,6 +896,7 @@ for ($i=0; $i -lt 400; $i++) { $flight.Step(.02,[Echoes.Hand]::Open) }
 Assert ($flight.Height -eq 0 -and [Echoes.SpiritFlight]::ScreenY($flight.Height) -gt .77) 'The flight settles near the bottom of the screen.'
 
 $dancer=[Echoes.Journey]::new()
+$dancer.SelectChapter(0)
 Pose $dancer Open .62 0
 Pose $dancer Fist .71 .7
 $dancer.SetHand([Echoes.Hand]::Open)

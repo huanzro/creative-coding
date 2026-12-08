@@ -59,7 +59,9 @@ namespace Echoes
             }
             if (paused || journey.IsOpening)
             {
-                if(source.isPlaying) source.Stop();
+                bool finishingTurn = journey.OpeningFromPractice && journey.Cue == JourneyCue.Seal &&
+                    journey.OpeningTime < OpeningTiming.PaperReveal;
+                if (source.isPlaying && (paused || !finishingTurn)) source.Stop();
                 heard=journey.CueId;
                 return;
             }

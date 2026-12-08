@@ -1,8 +1,18 @@
+using System;
+
 namespace Echoes
 {
+    public enum PracticeAction { Jump, Glide, SoftVoice, StrongVoice, Left, Right, Spin }
+
     public sealed partial class Journey
     {
-        private bool bridgeHelpUsed;
+        public const int PracticeActionCount = (int)PracticeAction.Spin + 1;
+        internal const float PracticeSoftVoiceMin = .12f, PracticeSoftVoiceMax = .46f;
+        internal const float PracticeOutro = .54f;
+        private const float PracticeFeedbackTime = .34f;
+        private float practiceWork, practiceCompletedAt = -1;
+        private bool practiceJumped, practiceTurning;
+        private int practiceSteer;
         public int Plants { get; private set; }
         public int ForestRoute { get; private set; }
         public RuinPath RuinResult { get; private set; }
@@ -10,73 +20,114 @@ namespace Echoes
         public bool FastEcho => false;
         public float Beat => 1.38f;
         public float TimingWindow => .53f;
+        public bool InPractice => Lesson >= 0;
+        public PracticeAction PracticeStep => (PracticeAction)Lesson;
+        public bool PracticeActionComplete => InPractice && practiceCompletedAt >= 0;
+        internal float PracticeCompletionAge => PracticeActionComplete ? PoseTime - practiceCompletedAt : 0;
+        public bool PracticeIsTurning => InPractice && practiceTurning;
+        public bool PracticeTurnReady => InPractice && PracticeStep == PracticeAction.Spin &&
+            Gesture == Hand.Fist && FlightTurnCharged;
+        public bool PracticeAirborne => InPractice && (Flight.Height > .002f || Flight.Speed > .02f);
 
         private void StartSection()
         {
-            gentleTime = loudTime = openTime = 0;
-            bridgeHelpUsed = false;
-            if (Lesson >= 0) PracticePrompt();
+            if (InPractice) StartPracticeRoad();
             else if (Chapter == 0) StartForest();
             else if (Chapter == 1) StartRuins();
             else StartStar();
         }
 
-        private void PracticePrompt()
+        private void StartPracticeRoad()
         {
-            string[] prompts = {
-                "看精灵捧光。先张手让系统看见你，再握拳半秒并张开，跟它一起放光。",
-                "张手轻声点亮近灯，再用舒适音量点亮远灯。键盘可按 Z 和 X。",
-                "按 A 看下一处落点，按 B 让精灵借一步跨过石阶。"
-            };
-            Change(Stage.Tutorial, prompts[Lesson]);
+            Flight.Reset(0);
+            ForestLane = ForestTargetLane = ForestSteering = forestLaneSpeed = 0;
+            forestLateralInput = forestLateralTap = 0;
+            BeginPracticeAction();
         }
 
-        private void NextLesson()
+        private void BeginPracticeAction()
         {
-            Notify(JourneyCue.Gate);
-            Lesson++;
-            Revision++;
-            PracticePrompt();
+            practiceWork = 0;
+            practiceCompletedAt = -1;
+            practiceJumped = practiceTurning = false;
+            practiceSteer = 0;
+            Change(Stage.Tutorial, "");
         }
 
-        private void PracticeTouch(int option)
+        private void PracticeRelease()
         {
-            if (option == 0)
+            if (PracticeStep == PracticeAction.Jump) practiceJumped = true;
+            if (PracticeStep == PracticeAction.Spin && LastSpin == PoseTime) practiceTurning = true;
+        }
+
+        private void AdvancePractice(float dt, bool inputReady)
+        {
+            bool hasHand = (inputReady || PracticeIsTurning) && Started && Gesture != Hand.Missing;
+            if (hasHand)
             {
-                Observe();
-                if (Lesson == 2 && !bridgeHelpUsed) Message = "石阶上的亮点是系统建议的落点。按 B 试着跨过去。";
+                Time += dt;
+                Age += dt;
+                Voice = inputReady ? PoseVoice : 0;
+                ChargeHeldGesture(dt);
+                Flight.StepForest(dt, Gesture, ForestHeightLimit);
+                if (PracticeAirborne)
+                    Distance += AirTravelPace * dt;
+            }
+            else Voice = 0;
+
+            float lane = ForestLane;
+            int requested = forestLateralInput != 0 ? forestLateralInput : forestLateralTap;
+            StepForestLateral(dt);
+            if (requested != 0) practiceSteer = requested;
+
+            if (PracticeActionComplete)
+            {
+                bool finalAction = PracticeStep == PracticeAction.Spin;
+                if (PracticeCompletionAge < (finalAction ? PracticeOutro : PracticeFeedbackTime)) return;
+                if (finalAction) StartOpening(fromPractice: true);
+                else
+                {
+                    Lesson++;
+                    Revision++;
+                    BeginPracticeAction();
+                }
                 return;
             }
-            if (Lesson != 2 || bridgeHelpUsed || !Authorize("路线已亮。再按一次 B 授权跨过石阶。")) return;
-            bridgeHelpUsed = true;
-            Flight.Assist();
-            Signal(FireflyKind.Amber);
-            Notify(JourneyCue.Assist);
-            Age = 0;
-            Message = "第三枚印记点亮了。跟着石阶上的绿芽往下走。";
+
+            switch (PracticeStep)
+            {
+                case PracticeAction.Jump:
+                    Progress = practiceJumped ? Clamp(Flight.Height / .18f) : .52f * Clamp(Held / .46f);
+                    break;
+                case PracticeAction.Glide:
+                    Progress = PracticeHold(hasHand && Gesture == Hand.Open && Flight.Glide >= .48f, dt, .42f);
+                    break;
+                case PracticeAction.SoftVoice:
+                    Progress = PracticeHold(PracticeAirborne && Gesture == Hand.Open &&
+                        Voice >= PracticeSoftVoiceMin && Voice <= PracticeSoftVoiceMax, dt, .55f);
+                    break;
+                case PracticeAction.StrongVoice:
+                    Progress = PracticeHold(PracticeAirborne && Gesture == Hand.Open && Voice >= SpinVoice, dt, .55f);
+                    break;
+                case PracticeAction.Left:
+                case PracticeAction.Right:
+                    int side = PracticeStep == PracticeAction.Left ? -1 : 1;
+                    if (practiceSteer == side) practiceWork += Math.Max(0, side * (ForestLane - lane));
+                    Progress = Clamp(practiceWork / .20f);
+                    break;
+                case PracticeAction.Spin:
+                    Progress = practiceTurning ? Clamp((PoseTime - LastSpin) / SpiritFlight.TurnDuration) : 0;
+                    break;
+            }
+            if (Progress < 1) return;
+            practiceCompletedAt = PoseTime;
+            Notify(PracticeStep == PracticeAction.Spin ? JourneyCue.Seal : JourneyCue.Gate);
         }
 
-        private void UpdatePractice(float dt)
+        private float PracticeHold(bool matched, float dt, float duration)
         {
-            if (Lesson == 0)
-            {
-                if (Gesture == Hand.Open) openTime += dt;
-                Progress = Clamp((openTime + Held) / .90f);
-            }
-            else if (Lesson == 1)
-            {
-                if (Voice >= .12f && Voice <= .46f) gentleTime += dt;
-                if (Voice >= .53f && Voice <= .92f) loudTime += dt;
-                Progress = (Clamp(gentleTime / .68f) + Clamp(loudTime / .68f)) * .5f;
-                if (gentleTime >= .68f && loudTime >= .68f) NextLesson();
-            }
-            else if (bridgeHelpUsed)
-            {
-                Walk(dt, 1.2f);
-                Progress = Clamp(Age / 1.36f);
-                if (Progress >= 1) StartOpening();
-            }
+            practiceWork = Math.Max(0, practiceWork + dt * (matched ? 1 : -2));
+            return Clamp(practiceWork / duration);
         }
-
     }
 }

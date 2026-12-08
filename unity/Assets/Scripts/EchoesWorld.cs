@@ -22,6 +22,12 @@ namespace Echoes
         private bool lastOpening, lastRuinDetached, lastRuinExit, rendered;
         private Vector3 position, sight, velocity, sightVelocity;
         private float sectionAge, lastTravelTime, lastDistance;
+        private RenderTexture practiceStage;
+        private Quaternion practiceEntryRotation;
+        private Vector3 practiceEntryOffset, practiceEntryMomentum;
+        private Vector2 practiceEntryScreen;
+        private float practiceOrigin, practiceEntryFov, practiceEntryBody, practiceEntryDepth, lastActorDepth, practiceExitDepth;
+        private bool practiceEntryRecorded;
         public bool Ready => rendered && Texture != null;
         public RenderTexture Texture => graded != null ? graded : scene;
         public Vector2 ActorScreen { get; private set; } = new Vector2(.5f,.5f);
@@ -42,6 +48,8 @@ namespace Echoes
         private static readonly int ProjectionGrade = Shader.PropertyToID("_ProjectionGrade");
         private static readonly int BackgroundBrightness = Shader.PropertyToID("_BackgroundBrightness");
         private static readonly int GradeWayfinding = Shader.PropertyToID("_GradeWayfinding");
+        private static readonly int PaperStage = Shader.PropertyToID("_PaperStage");
+        private static readonly int PaperReveal = Shader.PropertyToID("_PaperReveal");
 
         private static readonly Vector3 SkyKey = new Vector3(-.57f,.55f,-.53f).normalized;
         private static readonly Vector3 ForestKey = new Vector3(.58f,.70f,.39f).normalized;
@@ -109,6 +117,37 @@ namespace Echoes
         {
             if (set==null) return;
             bool opening=frame.openingTime>=0;
+            bool practice=journey.InPractice;
+            float practiceDepth=journey.Distance;
+            if (practice)
+            {
+                float origin=Mathf.Floor(practiceDepth/WorldSet.PracticePeriod)*WorldSet.PracticePeriod;
+                if (lastWorld==journey.World)
+                {
+                    position.z+=practiceOrigin-origin;
+                    sight.z+=practiceOrigin-origin;
+                }
+                practiceOrigin=origin;
+                practiceDepth-=origin;
+                practiceEntryRecorded=false;
+            }
+            if (opening && journey.OpeningFromPractice && !lastOpening && lastWorld==3 && rendered)
+            {
+                WorldCameraPath.Evaluate(0,out Vector3 entryEye,out _,out _);
+                WorldCameraPath.Evaluate(.06f,out Vector3 nextEye,out _,out _);
+                practiceEntryOffset=entryEye-camera.transform.position;
+                practiceEntryMomentum=velocity-(nextEye-entryEye)/.06f;
+                practiceEntryRotation=camera.transform.rotation;
+                practiceEntryFov=camera.fieldOfView;
+                practiceEntryScreen=ActorScreen;
+                practiceEntryBody=ActorBody;
+                practiceEntryDepth=lastActorDepth;
+                practiceExitDepth=lastDistance-practiceOrigin;
+                practiceEntryRecorded=true;
+            }
+            bool paperBridge=opening && journey.OpeningFromPractice && practiceEntryRecorded &&
+                frame.openingTime < OpeningTiming.PaperReveal;
+            float paperMix=paperBridge ? OpeningStoryboard.Ease(.10f,OpeningTiming.PaperReveal,frame.openingTime) : 1;
             bool stars=!opening && journey.InStars;
             bool writing = stars && starInk != null;
             if (writing) starInk.Update(journey, split ? (starWindow.width > 0 ? starWindow : StarProjection.DefaultWindow) : default);
@@ -129,18 +168,27 @@ namespace Echoes
             Vector3 forestActor=forest ? ForestActor(journey,frame) : Vector3.zero;
             RuinRouteFrame ruinRoute=framework ? RuinEndingActor(journey,detached) : ruins ? RuinActor(journey,frame) : default;
             Vector3 ruinActor=framework ? ruinRoute.Position : ruins ? ruinRoute.Position+Vector3.up*WorldSet.RuinY : Vector3.zero;
-            Vector3 spatialActor=forest ? forestActor : ruinActor;
+            Vector3 spatialActor=practice ? WorldSet.PracticePoint(journey.ForestLane,practiceDepth,frame.altitude) :
+                forest ? forestActor : ruinActor;
             float dt=Mathf.Min(.04f,UnityEngine.Time.unscaledDeltaTime);
             if (opening)
             {
                 WorldCameraPath.Evaluate(frame.openingTime,out position,out sight,out float fov);
-                camera.fieldOfView=fov;
+                if (paperBridge)
+                {
+                    float coast=1-OpeningStoryboard.Ease(.05f,1.27f,frame.openingTime);
+                    Vector3 carry=practiceEntryMomentum*(frame.openingTime*coast*coast);
+                    position+=carry;
+                    sight+=carry;
+                }
+                camera.fieldOfView=paperBridge ? Mathf.Lerp(practiceEntryFov,fov,paperMix) : fov;
                 velocity=sightVelocity=Vector3.zero;
             }
             else
             {
                 Vector3 wanted,focus;
-                if (forest) ForestShot(journey,frame,forestActor,out wanted,out focus);
+                if (practice) PracticeShot(journey,frame,practiceDepth,spatialActor,out wanted,out focus);
+                else if (forest) ForestShot(journey,frame,forestActor,out wanted,out focus);
                 else if (framework) RuinFrameworkShot(journey,detached,out wanted,out focus);
                 else if (ruins) RuinShot(journey,ruinRoute,out wanted,out focus);
                 else PlayCamera(journey,frame,speed,out wanted,out focus);
@@ -163,7 +211,7 @@ namespace Echoes
                 }
                 else
                 {
-                    float track=ruins ? .11f : !forest ? .48f :
+                    float track=ruins ? .11f : practice ? .22f : !forest ? .48f :
                         journey.Phase==Stage.ForestDoor || journey.ForestTrap==ForestTrapKind.Cable ? .095f :
                         frame.forestMaze ? .18f : .24f;
                     position=matchCut ? wanted : Vector3.SmoothDamp(position,wanted,ref velocity,track,90,dt);
@@ -192,16 +240,23 @@ namespace Echoes
             lastTravelTime=frame.time;
             lastDistance=journey.Distance;
             Quaternion rotation = Quaternion.LookRotation(sight-position, ruins && journey.Phase==Stage.RuinTransfer ? ruinViewUp : Vector3.up);
+            if (paperBridge) rotation=Quaternion.Slerp(practiceEntryRotation,rotation,paperMix);
             if(writing) CentreStarWriter(starInk.Frame,spirit);
             Vector3 eye = writing ? position + rotation * (Vector3)starInk.Frame.eyeOffset : position;
             camera.transform.SetPositionAndRotation(eye, rotation);
             float time=opening?frame.openingTime:frame.motionTime;
-            bool spatial=forest || ruins;
+            bool spatial=practice || forest || ruins;
             Vector3 shotActor=opening ? OpeningStoryboard.Sample(time).Actor :
                 new Vector3(.5f,SpiritFlight.ScreenY(frame.altitude),1);
             Vector2 screen=stars ? StarActorViewport : new Vector2(shotActor.x,shotActor.y);
             float body=stars ? StarActorBody : 162*shotActor.z;
-            float depth=stars ? StarInkSpace.PerformerDepth : spatial ? camera.WorldToViewportPoint(spatialActor).z : ActorDepth(screen,body,journey,opening);
+            float depth=stars ? StarInkSpace.PerformerDepth : spatial ? camera.WorldToViewportPoint(spatialActor).z : ActorDepth(screen,body,opening);
+            if (paperBridge)
+            {
+                screen=Vector2.Lerp(practiceEntryScreen,screen,paperMix);
+                body=Mathf.Lerp(practiceEntryBody,body,paperMix);
+                depth=Mathf.Lerp(practiceEntryDepth,depth,paperMix);
+            }
             Vector3 actorAt=spatial ? spatialActor : camera.ViewportToWorldPoint(new Vector3(screen.x,1-screen.y,depth));
             Vector3 amberAt=opening ? camera.ViewportToWorldPoint(new Vector3(amber.x,1-amber.y,depth-.14f)) : Vector3.zero;
             Vector3 scarletAt=opening ? camera.ViewportToWorldPoint(new Vector3(scarlet.x,1-scarlet.y,depth-.17f)) : Vector3.zero;
@@ -212,7 +267,7 @@ namespace Echoes
                 {
                     RuinRetryPhase.Survey => 1 - OpeningStoryboard.Ease(0,.40f,journey.Age),
                     RuinRetryPhase.Arrival => OpeningStoryboard.Ease(1.18f,1.68f,journey.Age),
-                    _ => 1
+                    _ => paperMix
                 };
                 if (framing > 0) FramePerformer(actorAt,framing);
                 Vector3 framed=camera.WorldToViewportPoint(actorAt);
@@ -221,9 +276,13 @@ namespace Echoes
                     inspecting ? OffscreenActor : new Vector2(.5f,.5f);
                 depth=framed.z;
             }
-            Vector3 key=LightScene(journey,frame,period,time,opening);
+            Vector3 key=LightScene(journey,frame,period,time,opening,practice ? 1 : 1-paperMix);
 
             set.Respond(journey,frame.openingTime);
+            bool compositePaper=paperBridge && lens!=null;
+            set.DrawPracticeRoad(practice || compositePaper,
+                paperBridge ? practiceExitDepth : practiceDepth,paperBridge ? practiceEntryOffset : Vector3.zero,
+                practiceOrigin,frame.motionTime+Mathf.Max(0,frame.openingTime),paperBridge ? paperMix : 0);
             Shader.SetGlobalVector(TerrainSink, !forest ? Vector4.zero : journey.Phase==Stage.ForestDoor ?
                 WorldSet.MachineDoorSink(journey.ForestDoor,journey.Progress) : WorldSet.ForestSink(journey));
             set.DrawMaze(journey,forest,time);
@@ -257,7 +316,9 @@ namespace Echoes
             }
             ActorScreen=screen;
             ActorBody=body;
-            float floor=forest ? frame.forestMaze ? journey.ForestMazeY :
+            lastActorDepth=depth;
+            float floor=practice ? WorldSet.PracticeGround(actorAt.x,actorAt.z) :
+                forest ? frame.forestMaze ? journey.ForestMazeY :
                 WorldSet.ForestPoint(journey,frame.forestLane,journey.Distance,journey.ForestFlightFloor).y-.54f :
                 framework ? ruinRoute.Position.y-.54f :
                 ruins ? WorldSet.RuinY+RuinTrack.Frame(journey.RuinRoomId,journey.RuinRoomLength,journey.Distance).Position.y :
@@ -283,9 +344,10 @@ namespace Echoes
                 facing=Mathf.LerpAngle(facing.GetValueOrDefault(),camera.transform.eulerAngles.y-180,
                     OpeningStoryboard.Ease(8.80f,9.96f,journey.Age));
             if (!writing && !split && actorVisible)
-                spirit.DrawInWorld(camera,screen,body,depth,key,performer,spatial,facing,lens!=null);
+                spirit.DrawInWorld(camera,screen,body,depth,key,performer,spatial || paperBridge,facing,lens!=null);
             if (writing) starInk.DrawWorld(camera, performer);
 
+            if (compositePaper) RenderPaperPass();
             camera.Render();
             if (lens!=null)
             {
@@ -296,7 +358,7 @@ namespace Echoes
                     fade *= 1-.93f*OpeningStoryboard.Ease(journey.Phase==Stage.ForestDoor?.89f:.79f,1,journey.Progress);
                 if (ruins && journey.RuinRetryState==RuinRetryPhase.Impact)
                     fade *= 1-.22f*OpeningStoryboard.Window(journey.Age,.41f,.45f,.49f,.65f);
-                lens.SetVector("_Lens",new Vector4(fade,opening?1:.25f,0,0));
+                lens.SetVector("_Lens",new Vector4(fade,opening?Mathf.Lerp(.25f,1,paperMix):.25f,0,0));
                 Vector2 center = new Vector2(Mathf.Clamp01(screen.x), 1-Mathf.Clamp01(screen.y));
                 float core = ProjectionLighting.CoreRadius(body);
                 float gradient = projectionGradient ? 1 : 0;
@@ -309,11 +371,31 @@ namespace Echoes
                 lens.SetVector(ProjectionGrade, new Vector4(brightness,gradient,ProjectionLighting.CenterGain(falloff),camera.aspect));
                 lens.SetFloat(BackgroundBrightness,backgroundBrightness);
                 lens.SetFloat(GradeWayfinding,forest || ruins ? 1 : 0);
+                lens.SetVector(PaperReveal,compositePaper
+                    ? new Vector4(paperMix,1,practiceEntryScreen.x,1-practiceEntryScreen.y) : Vector4.zero);
                 RenderTexture before=RenderTexture.active;
                 Graphics.Blit(scene,graded,lens);
                 RenderTexture.active=before;
             }
             rendered=scene.IsCreated();
+        }
+
+        private void RenderPaperPass()
+        {
+            if (practiceStage==null)
+            {
+                practiceStage=new RenderTexture(scene.descriptor)
+                    {name="Paper grove before the opening",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+                lens.SetTexture(PaperStage,practiceStage);
+            }
+            set.ShowPracticeOpeningPass(true);
+            camera.targetTexture=practiceStage;
+            try { camera.Render(); }
+            finally
+            {
+                camera.targetTexture=scene;
+                set.ShowPracticeOpeningPass(false);
+            }
         }
 
         internal static Vector2 CentrePerformer(Vector2 screen) => new Vector2(CentreAxis(screen.x),CentreAxis(screen.y));
@@ -784,13 +866,13 @@ namespace Echoes
             }
         }
 
-        private float ActorDepth(Vector2 screen,float body,Journey journey,bool opening)
+        private float ActorDepth(Vector2 screen,float body,bool opening)
         {
             float depth = opening ? 3.62f : 3.73f;
             if (position.y < -.85f || position.y > 5.7f) return depth;
             Vector3 ray = camera.ViewportToWorldPoint(new Vector3(screen.x,1-screen.y,1))-position;
             Vector3 guess = position+ray*depth;
-            float floor = journey.Lesson>=0 && !opening ? .34f : WorldSet.Ground(guess.x,guess.z);
+            float floor = WorldSet.Ground(guess.x,guess.z);
             float radius=body*SpiritRig.HeightScale/720*Mathf.Tan(camera.fieldOfView*.5f*Mathf.Deg2Rad)/
                 (5.6f*Mathf.Tan(15.25f*Mathf.Deg2Rad));
             float down=radius*1.09f-ray.y;
@@ -798,7 +880,7 @@ namespace Echoes
             return depth;
         }
 
-        private Vector3 LightScene(Journey journey, SpiritFrame frame, int period, float time, bool opening)
+        private Vector3 LightScene(Journey journey, SpiritFrame frame, int period, float time, bool opening, float paper)
         {
             float cave=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.8f,-8.2f,position.y));
             float heaven=Mathf.SmoothStep(0,1,Mathf.InverseLerp(11,26,position.y));
@@ -869,6 +951,14 @@ namespace Echoes
                     heaven=WorldSet.IsRuinDetached(journey) ? 1 : heaven;
                 }
             }
+            if(paper>0)
+            {
+                air=Color.Lerp(air,new Color(.22f,.36f,.315f),paper*.92f);
+                dome=Color.Lerp(dome,new Color(.11f,.23f,.25f),paper);
+                fill=Color.Lerp(fill,new Color(.57f,.65f,.56f),paper);
+                mist=Mathf.Lerp(mist,.028f,paper);
+                lit=Mathf.Lerp(lit,.80f,paper);
+            }
             float red=opening?OpeningStoryboard.Contact(time,true):journey.FireflyResponse==FireflyKind.Scarlet?journey.FireflyPulse:0;
             float amber=opening?OpeningStoryboard.Contact(time,false):journey.Light*.38f;
             Vector3 pool=position+camera.transform.forward*4.76f;
@@ -898,16 +988,19 @@ namespace Echoes
             return key;
         }
 
+        private static void PracticeShot(Journey journey,SpiritFrame frame,float depth,Vector3 actor,
+            out Vector3 at,out Vector3 focus)
+        {
+            at=WorldSet.PracticePoint(journey.ForestLane*.63f,depth-4.85f,frame.altitude*.81f) + new Vector3(-.18f,1.28f,0);
+            var ahead=WorldSet.PracticePoint(journey.ForestLane*.22f,depth+7.8f,frame.altitude*.68f);
+            focus=Vector3.Lerp(actor,ahead,.50f)+Vector3.up*.28f;
+        }
+
         private static void PlayCamera(Journey j, SpiritFrame frame, float speed, out Vector3 at, out Vector3 focus)
         {
             float travel=j.Distance*speed;
             float drift=Mathf.Sin(frame.motionTime*.49f)*.22f;
-            if (j.Lesson>=0)
-            {
-                at=new Vector3(-.75f+drift,1.82f+j.Progress*.26f,-39.2f+Mathf.Min(2.1f,travel));
-                focus=new Vector3(.15f,1.08f,-24);
-            }
-            else if (j.Chapter==0)
+            if (j.Chapter==0)
             {
                 bool high=j.Phase==Stage.ForestWind;
                 float z=19.7f+Mathf.Min(31,travel)*.73f;
@@ -947,6 +1040,7 @@ namespace Echoes
             if (sun!=null) UnityEngine.Object.Destroy(sun.gameObject);
             if (lens!=null) UnityEngine.Object.Destroy(lens);
             if (scene!=null) { scene.Release(); UnityEngine.Object.Destroy(scene); }
+            if (practiceStage!=null) { practiceStage.Release(); UnityEngine.Object.Destroy(practiceStage); }
             if (graded!=null) { graded.Release(); UnityEngine.Object.Destroy(graded); }
         }
     }

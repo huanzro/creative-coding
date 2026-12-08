@@ -89,7 +89,7 @@ namespace Echoes
             float touch = Envelope(frame.touchAge, .14f, .27f, .95f);
             float cast = Envelope(frame.releaseAge, .12f, .20f, .70f);
             float fly = flight * (1 - closed) * (1 - touch);
-            float turn = frame.turnAge < 0 ? 0 : Mathf.Clamp01(frame.turnAge / 1.25f);
+            float turn = frame.turnAge < 0 ? 0 : Mathf.Clamp01(frame.turnAge / SpiritFlight.TurnDuration);
             float spinBody = Mathf.Sin(turn * Mathf.PI);
             float trailing = frame.turnAge < 0 ? 0 : Mathf.Clamp01((frame.turnAge - .095f) / 1.23f);
             float idle = Mathf.Sin(time * 1.95f);
@@ -184,20 +184,28 @@ namespace Echoes
                 pose.pitch -= 7 * contact;
                 pose.expression += contact * .55f;
             }
-            if (frame.lesson == 0 && frame.hand != Hand.Fist && frame.releaseAge < 0)
-            {
-                float demonstrate = OpeningStoryboard.Window(time,.42f,.97f,1.55f,2.24f);
-                float offer = OpeningStoryboard.Window(time,1.63f,2.26f,2.58f,3.51f);
-                pose.right = SpiritArm.Blend(pose.right,Hold,demonstrate);
-                pose.right = SpiritArm.Blend(pose.right,Offer,offer);
-                pose.left = SpiritArm.Blend(pose.left,Hold,demonstrate*.81f);
-                pose.nod += 8*demonstrate-11*offer;
-            }
-            if (frame.forest) ActForest(ref pose, frame, closed, reachUp, glide, spinBody);
+            if (frame.forest || frame.lesson >= 0) ActForest(ref pose, frame, closed, reachUp, glide, spinBody);
             else if (frame.ruins) ActRuins(ref pose, frame, closed, glide);
             // Chapter poses establish the travel heading before the full turn is applied.
             pose.yaw += turnYaw;
             return pose;
+        }
+
+        internal static SpiritPose BlendIntoOpening(SpiritPose from, SpiritPose to, float time)
+        {
+            float weight=OpeningStoryboard.Ease(0,.97f,time);
+            float Mix(float a,float b) => Mathf.Lerp(a,b,weight);
+            return new SpiritPose {
+                left=SpiritArm.Blend(from.left,to.left,weight), right=SpiritArm.Blend(from.right,to.right,weight),
+                time=Mix(from.time+time,to.time), shift=Mix(from.shift,to.shift), lift=Mix(from.lift,to.lift),
+                pitch=Mathf.LerpAngle(from.pitch,to.pitch,weight), yaw=Mathf.LerpAngle(from.yaw,to.yaw,weight),
+                lean=Mathf.LerpAngle(from.lean,to.lean,weight), nod=Mix(from.nod,to.nod), look=Mix(from.look,to.look),
+                tilt=Mix(from.tilt,to.tilt), flare=Mix(from.flare,to.flare), ribbon=Mix(from.ribbon,to.ribbon),
+                step=Mix(from.step,to.step), blink=Mix(from.blink,to.blink), glow=Mix(from.glow,to.glow),
+                pivot=Mix(from.pivot,to.pivot), settle=Mix(from.settle,to.settle), tuck=Mix(from.tuck,to.tuck),
+                extension=Mix(from.extension,to.extension), breath=Mix(from.breath,to.breath),
+                expression=Mix(from.expression,to.expression), centerPivot=Mix(from.centerPivot,to.centerPivot)
+            };
         }
 
         private static void SampleStarWriting(ref SpiritPose pose, SpiritFrame frame, float touch, float pointing, Vector2 motion)

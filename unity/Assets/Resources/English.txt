@@ -8,7 +8,7 @@
 *回声遗迹|Echo Archive
 *星海回响|Star Sea
 序幕|Prologue
-回声庭院 · 试玩|Echo Court · Practice
+纸影林道 · 试玩|Paper Grove · Practice
 *调试 · |Debug ·
 遗迹撞墙|Archive wall
 游戏设置 · F1|Settings · F1

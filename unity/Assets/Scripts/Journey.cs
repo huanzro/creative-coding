@@ -47,6 +47,8 @@ namespace Echoes
     {
         public const float MinJumpHeightScale = .50f, DefaultJumpHeightScale = 1f, MaxJumpHeightScale = 2f;
         private const float FlightCruiseSpeed = 4.35f;
+        internal const float SpinVoice = .58f;
+        private const int CheckpointVersion = 12;
         public readonly SpiritFlight Flight = new SpiritFlight();
         public readonly FireflyCourse Fireflies = new FireflyCourse();
 
@@ -80,16 +82,14 @@ namespace Echoes
         public int CueId { get; private set; }
         public float CueAge => PoseTime - cueAt;
         public bool IsOpening => Phase == Stage.Prologue;
-        public bool IsObserving => PoseTime < hintUntil;
-        public bool HintReady { get; private set; }
+        public bool OpeningFromPractice { get; private set; }
         public float FireflyPulse => Math.Max(Fireflies.Pulse, storyPulse);
         public FireflyKind FireflyResponse => storyPulse > 0 ? storyFly : Fireflies.Response;
         public float WindOutput => ForestWindFactor * .78f;
         public int World => Lesson >= 0 ? 3 : Chapter;
 
-        private float hintUntil, cueAt, storyPulse;
+        private float cueAt, storyPulse;
         private FireflyKind storyFly;
-        private float gentleTime, loudTime, openTime;
         private float jumpHeightScale = DefaultJumpHeightScale;
         private bool arrivedByOpening;
 
@@ -128,6 +128,7 @@ namespace Echoes
             }
             Chapter = chapter;
             Lesson = practice ? 0 : -1;
+            OpeningFromPractice = false;
             arrivedByOpening = false;
             Distance = Time = PoseTime = DancePhase = 0;
             cueAt = float.NegativeInfinity;
@@ -142,7 +143,7 @@ namespace Echoes
             Gesture = Hand.Missing;
             Started = false;
             Voice = PoseVoice = Held = Charge = Light = 0;
-            LastRelease = LastSpin = LastTouch = hintUntil = float.NegativeInfinity;
+            LastRelease = LastSpin = LastTouch = float.NegativeInfinity;
             TouchOption = 0;
             ReleaseAltitude = 0;
             storyPulse = 0;
@@ -157,8 +158,9 @@ namespace Echoes
             StartOpening();
         }
 
-        private void StartOpening()
+        private void StartOpening(bool fromPractice = false)
         {
+            OpeningFromPractice = fromPractice;
             Lesson = -1;
             OpeningTime = 0;
             Change(Stage.Prologue, "");
@@ -174,7 +176,7 @@ namespace Echoes
         public bool EnteredFromOpening => arrivedByOpening;
 
         public JourneyCheckpoint Checkpoint => new JourneyCheckpoint {
-            version = 11, chapter = Chapter, lesson = Lesson, plants = Plants, forestRoute = ForestRoute,
+            version = CheckpointVersion, chapter = Chapter, lesson = Lesson, plants = Plants, forestRoute = ForestRoute,
             forestSeed = forestSeed, forestReserve = savedForestLights, forestLane = savedForestLane,
             forestBranch = (int)savedForestBranch, forestSites = savedForestPlants, forestDepth = savedForestDepth,
             ruin = (int)RuinResult, starDepth = InStars ? Distance : 0, starTime = InStars ? Time : 0,
@@ -193,8 +195,9 @@ namespace Echoes
 
         public bool Restore(JourneyCheckpoint checkpoint)
         {
-            if (checkpoint.version < 2 || checkpoint.version > 11 || checkpoint.chapter < 0 || checkpoint.chapter > 2 ||
-                checkpoint.lesson < -1 || checkpoint.lesson > 2 || (checkpoint.lesson >= 0 && checkpoint.chapter != 0) ||
+            if (checkpoint.version < 2 || checkpoint.version > CheckpointVersion || checkpoint.chapter < 0 || checkpoint.chapter > 2 ||
+                checkpoint.lesson < -1 || checkpoint.lesson >= (checkpoint.version >= 12 ? PracticeActionCount : 3) ||
+                (checkpoint.lesson >= 0 && checkpoint.chapter != 0) ||
                 checkpoint.plants < 0 || checkpoint.plants > (checkpoint.version == 2 ? 2 : 3) ||
                 checkpoint.forestRoute < 0 || checkpoint.forestRoute > (checkpoint.version >= 4 ? 3 : 2) ||
                 checkpoint.forestReserve < 0 || checkpoint.forestReserve > 64 || Math.Abs((long)checkpoint.forestLane) > 1 ||
@@ -206,7 +209,7 @@ namespace Echoes
             if (checkpoint.version >= 5 &&
                 ((uint)checkpoint.ruinRoom >= RuinAtlas.RoomCount || (checkpoint.ruinVisited & ~65535) != 0)) return false;
             Enter(checkpoint.chapter, checkpoint.lesson >= 0, true);
-            Lesson = checkpoint.lesson;
+            Lesson = checkpoint.version < 12 && checkpoint.lesson >= 0 ? 0 : checkpoint.lesson;
             Plants = checkpoint.plants;
             ForestRoute = checkpoint.forestRoute;
             RuinResult = (RuinPath)checkpoint.ruin;
@@ -266,6 +269,7 @@ namespace Echoes
         public void Retry()
         {
             if (IsOpening) { OpeningTime = 0; return; }
+            if (InPractice) { SelectPractice(); return; }
             if (InStars) { RetryStar(); return; }
             if (Phase == Stage.RuinRetry) { RetryRuinRetry(); return; }
             if (Phase == Stage.Complete || IsForestSequence || IsRuinSequence) return;
@@ -277,7 +281,6 @@ namespace Echoes
         {
             Phase = phase;
             Age = Progress = 0;
-            HintReady = false;
             Message = message;
         }
 
@@ -293,21 +296,6 @@ namespace Echoes
             storyPulse = FireflyCourse.ContactDuration;
             storyFly = signal;
             if (signal == FireflyKind.Amber) Light = Math.Max(Light, .82f);
-        }
-
-        private void Observe()
-        {
-            hintUntil = PoseTime + 2.8f;
-            HintReady = true;
-            Notify(JourneyCue.Observe);
-        }
-
-        private bool Authorize(string prompt)
-        {
-            if (HintReady) return true;
-            Observe();
-            Message = prompt;
-            return false;
         }
 
         public bool Touch(int option)
@@ -329,8 +317,7 @@ namespace Echoes
             if (!Started || IsRuinSequence || IsForestSequence && !CanSteerMaze) return false;
             LastTouch = PoseTime;
             TouchOption = option;
-            if (Lesson >= 0) PracticeTouch(option);
-            else if (Chapter == 0) ForestTouch(option);
+            if (InPractice || Chapter == 0) ForestTouch(option);
             else if (Chapter == 1 && !TryRuinLootTouch(option)) RuinTouch(option);
             return true;
         }
@@ -339,7 +326,7 @@ namespace Echoes
 
         internal void SetHand(Hand next, bool cameraGesture)
         {
-            if (IsOpening || next == Gesture || (Gesture == Hand.Missing && next == Hand.Fist)) return;
+            if (IsOpening || PracticeIsTurning || next == Gesture || (Gesture == Hand.Missing && next == Hand.Fist)) return;
             var previous = Gesture;
             Gesture = next;
             if (next == Hand.Open) Started = true;
@@ -356,19 +343,15 @@ namespace Echoes
             LastRelease = PoseTime;
             ReleaseAltitude = Flight.Height;
             Light = 1;
-            if (InForest || InRuins)
+            if (InPractice || InForest || InRuins)
                 Flight.ReleaseForest(Voice, InForest && Section == ForestSection.Vestibule ? ForestDoorJumpHeightScale : JumpHeightScale);
             else Flight.Release(Voice, JumpHeightScale);
-            if (Held >= .25f && Voice >= .58f && Charge >= .48f && PoseTime - LastSpin >= 1.3f)
+            if ((!InPractice || PracticeStep == PracticeAction.Spin) && FlightTurnCharged)
                 LastSpin = PoseTime;
-
-            switch (Phase)
-            {
-                case Stage.Tutorial:
-                    if (Lesson == 0 && openTime >= .38f && Held >= .46f) NextLesson();
-                    break;
-            }
+            if (InPractice) PracticeRelease();
         }
+
+        private bool FlightTurnCharged => Held >= .25f && Voice >= SpinVoice && Charge >= .48f && PoseTime - LastSpin >= 1.3f;
 
         public void Step(float dt, float voice, bool advanceJourney = true)
         {
@@ -389,11 +372,15 @@ namespace Echoes
                 if (Phase != Stage.RuinRetry && !RuinLootOpen && advanceJourney && Gesture != Hand.Missing)
                     Flight.StepForest(dt, Gesture, RuinHeightLimit);
             }
-            else if (Lesson >= 0) Flight.Step(dt, Gesture);
             else if (InForest && !IsForestSequence && Section != ForestSection.Shaft && advanceJourney && Gesture != Hand.Missing)
                 StepForestHeight(dt);
             storyPulse = Math.Max(0, storyPulse - dt);
             Light = Math.Max(0, Light - dt * .85f);
+            if (InPractice)
+            {
+                if (advanceJourney || PracticeIsTurning || PracticeActionComplete) AdvancePractice(dt, advanceJourney);
+                return;
+            }
             if (!advanceJourney || Phase == Stage.Complete) return;
             if (InStars)
             {
@@ -446,8 +433,7 @@ namespace Echoes
             Age += dt;
             Voice = PoseVoice;
             ChargeHeldGesture(dt);
-            if (Lesson >= 0) UpdatePractice(dt);
-            else if (Chapter == 0) UpdateForest(dt);
+            if (Chapter == 0) UpdateForest(dt);
             else UpdateRuins(dt, ruinDescending);
         }
 
@@ -457,8 +443,6 @@ namespace Echoes
             Held += dt;
             Charge += (Voice - Charge) * (1 - (float)Math.Exp(-dt / .16f));
         }
-
-        private void Walk(float dt, float speed) => Distance += dt * speed * (1 + Voice * .73f);
 
         private void Complete()
         {
@@ -475,8 +459,7 @@ namespace Echoes
 
         public string LeftLabel => InStars ? "A · 流线" : Phase == Stage.Complete ? "A · 下一章" :
             RuinLootOpen ? "A · 切换" : Phase == Stage.RuinRetry ? RuinRetryLeftLabel :
-            ForestMazeWalkArea ? "A · 左转" : InForest || InRuins ? "A · 向左" :
-            Phase == Stage.Tutorial && Lesson == 2 ? "A · 看落点" : "A · 看一眼";
+            ForestMazeWalkArea ? "A · 左转" : "A · 向左";
 
         public string RightLabel
         {
@@ -488,8 +471,7 @@ namespace Echoes
                 if (Phase == Stage.RuinRetry) return RuinRetryRightLabel;
                 if (RuinCanTake) return RuinTakeLabel;
                 if (ForestMazeWalkArea) return "B · 右转";
-                if (InForest || InRuins) return "B · 向右";
-                return "B · 借一步";
+                return "B · 向右";
             }
         }
     }

@@ -7,6 +7,7 @@ namespace Echoes
     {
         public const float Floor = .79f;
         public const float Ceiling = .245f;
+        internal const float TurnDuration = 1.25f;
         public float Height { get; private set; } = .12f;
         public float Speed { get; private set; }
         public float Glide { get; private set; }

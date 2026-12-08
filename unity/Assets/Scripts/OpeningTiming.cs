@@ -2,6 +2,7 @@ namespace Echoes
 {
     internal static class OpeningTiming
     {
+        public const float PaperReveal = 2.12f;
         public const float Reach = 4.2f,
             FirstFall = 7.4f,
             Catch = 11.1f,

@@ -41,7 +41,8 @@ namespace Echoes
         private Vector2 starAim = new Vector2(.5f, .5f);
         private Vector2 starMotion;
         private SpiritFrame previous;
-        private SpiritPose pose;
+        private SpiritPose pose, practiceExitPose;
+        private bool hasPracticeExitPose;
         private Color poseTint;
         private float poseContact;
         private bool rendered;
@@ -112,6 +113,12 @@ namespace Echoes
         {
             if (model == null) return;
             bool opening = frame.openingTime >= 0;
+            if (!opening) hasPracticeExitPose=false;
+            else if (frame.practiceOpening && rendered && previous.openingTime<0 && previous.lesson>=0)
+            {
+                practiceExitPose=pose;
+                hasPracticeExitPose=true;
+            }
             float time = opening ? frame.openingTime : frame.motionTime;
             if (rendered && target.IsCreated() && time == lastSample && frame.hand == previous.hand &&
                 frame.touchAge == previous.touchAge && frame.touch == previous.touch &&
@@ -148,6 +155,8 @@ namespace Echoes
             frame.starTipX = starAim.x;
             frame.starTipY = starAim.y;
             pose = SpiritMotion.Sample(frame, tracked, closed, voice, dance, pointing, starMotion);
+            if(frame.practiceOpening && hasPracticeExitPose && time<.97f)
+                pose=SpiritMotion.BlendIntoOpening(practiceExitPose,pose,time);
             guest = Guest(frame.cast);
             guest?.Pose(pose);
             if (frame.cast == RedBirdCast && redBird == null) redBird = new RedBirdSpirit(material);

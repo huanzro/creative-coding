@@ -46,6 +46,8 @@ namespace Echoes
                 var shot = OpeningStoryboard.Sample(frame.openingTime);
                 Vector3 actor = shot.Actor;
                 float shotSize = bodySize * Mathf.Lerp(.86f, 1.13f, Mathf.InverseLerp(1, 1.8f, actor.z));
+                if (frame.practiceOpening)
+                    shotSize=Mathf.Lerp(bodySize,shotSize,OpeningStoryboard.Ease(0,OpeningTiming.PaperReveal,frame.openingTime));
                 center = ProjectionPosition(actor.y, area, shotSize, sideways);
                 Vector2 crossAxis = sideways ? Vector2.up * area.height : Vector2.right * area.width;
                 center = synced ? anchor : center + crossAxis * (actor.x - .5f) * (mirror ? -.42f : .42f);
@@ -303,13 +305,6 @@ namespace Echoes
                 float flutter = (red ? 11 : 6) * Mathf.Sin(t * (red ? 7.6f : 2.8f));
                 float x = Width * fly.X;
                 float y = CharacterY(fly.Altitude) + flutter;
-                if (journey.IsObserving)
-                {
-                    Color cue = red ? Scarlet : Amber;
-                    for (int i = 1; i <= 5; i++)
-                        Orb(x - i * 19, y + 10 * Mathf.Sin(t * 5 - i * .48f), 5, cue, gain * (1 - i / 6f) * .46f);
-                    Ripple(x, y, 27 + 3 * Mathf.Sin(t * 4.6f), cue, gain * .45f);
-                }
                 DrawFirefly(new Vector2(x, y), t, red, 1, gain);
             }
             if (fly.Pulse <= 0) return;

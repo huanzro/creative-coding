@@ -4,7 +4,6 @@ namespace Echoes
 {
     internal sealed partial class WorldSet
     {
-        private readonly MeshRenderer[] courtSeals = new MeshRenderer[3];
         private Transform sideDoor, starCompass;
         private MeshRenderer starOrbits;
         private readonly MeshRenderer[] flies = new MeshRenderer[2];
@@ -251,20 +250,17 @@ namespace Echoes
         {
             float time = opening >= 0 ? opening : journey.PoseTime;
             bool starSea = opening < 0 && journey.InStars;
-            if (lowerWorld.activeSelf == starSea)
+            bool showForest = !starSea && !journey.InPractice;
+            if (lowerWorld.activeSelf != showForest || starBackdrop.gameObject.activeSelf == journey.InPractice)
             {
-                lowerWorld.SetActive(!starSea);
-                starCompass.gameObject.SetActive(!starSea);
+                lowerWorld.SetActive(showForest);
+                starCompass.gameObject.SetActive(showForest);
+                starBackdrop.gameObject.SetActive(!journey.InPractice);
                 Light(starOrbits, starSea ? new Color(.25f,.34f,.52f) : Color.white, starSea ? .07f : .24f);
-            }
-            for(int i=0;i<courtSeals.Length;i++)
-            {
-                bool marked=journey.Lesson>i || (journey.Lesson==2 && journey.Cue==JourneyCue.Assist && i==2);
-                Light(courtSeals[i],i==1?Jade:Warm,marked?1.19f:.18f+.07f*Mathf.Sin(time*2.8f+i));
             }
             for (int i=0;i<plantRays.Length;i++)
             {
-                bool visible=!journey.InForest;
+                bool visible=!journey.InForest && !journey.InPractice;
                 bool ready=visible && journey.Plants>i && opening<0;
                 plantRays[i].gameObject.SetActive(ready);
                 plantLamps[i].gameObject.SetActive(visible);

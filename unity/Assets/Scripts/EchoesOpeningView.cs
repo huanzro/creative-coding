@@ -15,15 +15,10 @@ namespace Echoes
         private float plateTime = -1;
         private Vector2 stageAnchor=new Vector2(.5f,.5f);
 
-        public void UpdateWorld(Journey journey, SpiritFrame frame, bool split, bool previewWorld = false)
+        public void UpdateWorld(Journey journey, SpiritFrame frame, bool split)
         {
             UpdateStarFinale(journey);
             if (journey.StarFinaleAge > FinaleWorldEnd && finaleArtwork?.Ready == true) return;
-            if (frame.openingTime < 0 && !frame.forest && !frame.ruins && !journey.InStars && !UseWorld && !previewWorld)
-            {
-                stageAnchor=EchoesWorld.CentrePerformer(new Vector2(.5f,SpiritFlight.ScreenY(frame.altitude)));
-                return;
-            }
             if (world == null) world = new EchoesWorld();
             Vector2 amber = Vector2.zero, red = Vector2.zero;
             if (frame.openingTime >= 0)
@@ -63,9 +58,10 @@ namespace Echoes
             float scarlet=OpeningStoryboard.Window(t,26.83f,27.62f,29.96f,30.54f);
             DrawScarletSpiral(actor,t,scarlet*strength*.34f);
             DrawLandingDebris(t,overlayGain);
-            float start=1-OpeningStoryboard.Ease(.03f,1.18f,t);
+            float start=frame.practiceOpening ? 0 : 1-OpeningStoryboard.Ease(.03f,1.18f,t);
             Paint(new Rect(0,0,Width,Height),new Color(.006f*overlayGain,.012f*overlayGain,.017f*overlayGain,start));
-            float bar=28*OpeningStoryboard.Ease(0,.8f,t)*(1-OpeningStoryboard.Ease(35.2f,37.5f,t));
+            float bar=28*OpeningStoryboard.Ease(frame.practiceOpening?.55f:0,frame.practiceOpening?1.58f:.8f,t)
+                *(1-OpeningStoryboard.Ease(35.2f,37.5f,t));
             Paint(new Rect(0,0,Width,bar),Color.black);
             Paint(new Rect(0,Height-bar,Width,bar),Color.black);
         }
