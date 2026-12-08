@@ -251,7 +251,7 @@ namespace Echoes
             var checkpoint = journey.Checkpoint;
             if (journey.InStars)
             {
-                checkpoint.starArtwork = JsonUtility.ToJson(view.StarArtwork);
+                if (journey.StarMode == StarDrawingMode.Free) checkpoint.starArtwork = JsonUtility.ToJson(view.StarArtwork);
                 savedStarInk = view.StarInkRevision;
                 nextInkSave = now + 5f;
             }
@@ -386,7 +386,7 @@ namespace Echoes
                 option => Choose(option.ToString()), Select, () => Retry(""), () => Restore(""),
                 () => Pause(paused ? "0" : "1"), paused, characterOnly, journey.ForestMazeWalkArea,
                 journey.InPractice || journey.InForest || ruinSurvey || journey.CanSteerRuin,
-                journey.InStars, !ruinEnding || ruinSurvey || journey.RuinRetryState == RuinRetryPhase.Bargain,
+                journey.InStars, journey.StarAllowsTouch && (!ruinEnding || ruinSurvey || journey.RuinRetryState == RuinRetryPhase.Bargain),
                 ruinEnding, ruinSurvey,
                 ToggleSettings, settings ? DrawSettings : (Action<GUIStyle, GUIStyle>)null, journey.InPractice);
 #endif
@@ -702,7 +702,7 @@ namespace Echoes
             var state = Snapshot();
             bool survey = journey.RuinRetryState == RuinRetryPhase.Survey;
             bool ending = journey.Phase == Stage.RuinRetry;
-            bool allowTouch = !paused && !journey.IsOpening && !journey.StarFinaleActive &&
+            bool allowTouch = !paused && !journey.IsOpening && journey.StarAllowsTouch &&
                 (!ending || survey || journey.RuinRetryState == RuinRetryPhase.Bargain);
             bool continuous = journey.InPractice || journey.InForest || survey || journey.CanSteerRuin;
             view.DrawEditorOperator(viewport, ref scroll, state.left, state.right, allowTouch, continuous,

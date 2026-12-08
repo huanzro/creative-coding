@@ -31,6 +31,8 @@ namespace Echoes
         public int version, chapter, lesson, plants, forestRoute, ruin, starPaths, starMotifs;
         public float starDepth, starTime;
         public string starArtwork;
+        public int starDrawingMode, starGuideId, starGuideStroke;
+        public float starGuideOffset;
         public int forestSeed, forestReserve, forestLane, forestBranch, forestSites, forestDepth;
         public int ruinSeed, ruinRoom, ruinVisited;
         public long ruinFinds, ruinFindsExtra, ruinOpenLow, ruinOpenHigh, ruinExhibitOrder;
@@ -180,6 +182,8 @@ namespace Echoes
             forestSeed = forestSeed, forestReserve = savedForestLights, forestLane = savedForestLane,
             forestBranch = (int)savedForestBranch, forestSites = savedForestPlants, forestDepth = savedForestDepth,
             ruin = (int)RuinResult, starDepth = InStars ? Distance : 0, starTime = InStars ? Time : 0,
+            starDrawingMode = (int)StarMode, starGuideId = starGuideId, starGuideStroke = starGuideStroke,
+            starGuideOffset = starGuideOffset,
             ruinSeed = ruinSeed, ruinRoom = ruinRoomId, ruinVisited = ruinVisited, ruinFinds = (long)ruinFinds,
             ruinFindsExtra = (long)ruinFindsExtra, ruinOpenLow = (long)ruinOpenLow, ruinOpenHigh = (long)ruinOpenHigh, ruinHeartSeen = ruinHeartSeen,
             ruinChestLootTaken = (long)ruinChestLootTaken, ruinReleasedMemories = (long)ruinReleasedMemories,
@@ -457,7 +461,7 @@ namespace Echoes
 
         private static float Clamp(float value) => Math.Max(0, Math.Min(1, value));
 
-        public string LeftLabel => InStars ? "A · 流线" : Phase == Stage.Complete ? "A · 下一章" :
+        public string LeftLabel => InStars ? StarLeftLabel : Phase == Stage.Complete ? "A · 下一章" :
             RuinLootOpen ? "A · 切换" : Phase == Stage.RuinRetry ? RuinRetryLeftLabel :
             ForestMazeWalkArea ? "A · 左转" : "A · 向左";
 
@@ -465,7 +469,7 @@ namespace Echoes
         {
             get
             {
-                if (InStars) return "B · 星纹";
+                if (InStars) return StarRightLabel;
                 if (Phase == Stage.Complete) return "B · 下一章";
                 if (RuinLootOpen) return "B · 确认";
                 if (Phase == Stage.RuinRetry) return RuinRetryRightLabel;

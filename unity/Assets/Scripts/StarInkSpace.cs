@@ -27,7 +27,7 @@ namespace Echoes
         public List<Vector3> archive;
         public List<StarInkMark> archiveMarks;
         public StarTrailGrowth[] growth;
-        public bool pointing;
+        public bool pointing, guided;
         public int penMark = -1;
         public Vector3 cursor;
         public Vector2 eyeOffset;
@@ -66,6 +66,8 @@ namespace Echoes
         private bool reconnecting;
         private bool finaleCaptured;
         private float prevTime, penTime;
+        private float guidedProgress;
+        private Rect guidedCanvas;
         private float distanceToGrowth, lastGrowth = float.NegativeInfinity, flyCheckAt;
         private int fireflies;
         private int paper = -1;
@@ -86,10 +88,24 @@ namespace Echoes
 
         public int Revision { get; private set; }
         public StarInkFrame Frame => frame;
+        public bool FinaleCaptured => finaleCaptured;
 
         public void Update(Journey journey, Rect window)
         {
             if (paper != journey.StarPaper) Clear(journey.StarPaper);
+            if (journey.StarMode == StarDrawingMode.Choosing)
+            {
+                frame.depth = 0;
+                frame.window = window;
+                frame.cursor = new Vector3(.13f, -.06f, PerformerDepth);
+                frame.eyeOffset = StarProjection.EyeOffset(frame.cursor, new Vector2(.53f, .49f), window);
+                return;
+            }
+            if (journey.StarMode == StarDrawingMode.Guided)
+            {
+                UpdateGuidedInk(journey, window);
+                return;
+            }
             if (journey.StarFinaleActive && finaleCaptured)
             {
                 frame.window = window;
@@ -165,6 +181,54 @@ namespace Echoes
             frame.penMark = pen == null ? -1 : marks.IndexOf(pen);
             AgeFireflies();
             if (changed || dropped) Revision++;
+        }
+
+        private void UpdateGuidedInk(Journey journey, Rect window)
+        {
+            frame.guided = true;
+            frame.tick++;
+            frame.time = journey.Time;
+            frame.depth = 0; // The drawing stays in front of the players as the 3D scene moves past it.
+            frame.window = window;
+            frame.eyeOffset = Vector2.zero;
+            Rect canvas = StarProjection.GuideCanvas(window);
+            StarTip input = journey.StarPointer;
+            frame.pointing = input.Valid && !journey.StarFinaleActive;
+            if (!finaleCaptured)
+            {
+                if (frame.pointing) penScreen = new Vector2(input.X, input.Y);
+                else if (frame.marks == null) penScreen = new Vector2(.5f, .5f);
+                frame.cursor = StarProjection.GuidePointInSky(new StarTip(penScreen.x, penScreen.y), canvas);
+            }
+            bool redraw = frame.marks == null || guidedProgress != journey.Progress || guidedCanvas != canvas;
+            if (redraw)
+            {
+                var strokes = journey.StarGuide.Strokes;
+                var traced = new List<StarInkMark>(strokes.Length);
+                for (int i = 0; i < strokes.Length; i++)
+                {
+                    StarGuideStroke stroke = strokes[i];
+                    float drawn = journey.DrawnLength(i);
+                    if (drawn <= 0) break;
+                    const float spacing = .024f;
+                    int segments = Mathf.Max(1, Mathf.CeilToInt(drawn / spacing));
+                    var points = new List<Vector3>(segments + 1);
+                    for (int part = 0; part <= segments; part++)
+                        points.Add(StarProjection.GuidePointInSky(stroke.At(drawn * part / segments), canvas));
+                    traced.Add(new StarInkMark { origin = points[0], points = points });
+                }
+                frame.marks = traced.ToArray();
+                frame.historyVersion++;
+                guidedProgress = journey.Progress;
+                guidedCanvas = canvas;
+                Revision++;
+            }
+            if (journey.StarFinaleActive && (redraw || !finaleCaptured))
+            {
+                StarInkMark last = frame.marks[frame.marks.Length - 1];
+                frame.cursor = last.points[last.points.Count - 1];
+                finaleCaptured = true;
+            }
         }
 
         private bool RecordCursor()
@@ -296,6 +360,7 @@ namespace Echoes
         public void Restore(Journey journey, JourneyCheckpoint checkpoint)
         {
             Clear(journey.StarPaper);
+            if (journey.StarMode != StarDrawingMode.Free) return;
             frame.depth = journey.Distance;
             frame.time = journey.Time;
             frame.eyeOffset = TravelOffset(frame.depth);
@@ -509,7 +574,7 @@ namespace Echoes
                     if (art != null) AddPattern(mark, art, frame, halo);
                 }
             }
-            if (frame.penMark >= 0)
+            if (frame.penMark >= 0 || frame.guided && frame.pointing)
             {
                 float shimmer = (frame.pointing ? .83f : .48f) + .11f * Mathf.Sin(frame.time * 6f);
                 AddSpark(frame.cursor, halo * 1.25f, new Color(.61f, .94f, 1, shimmer));

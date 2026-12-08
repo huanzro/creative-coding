@@ -21,8 +21,7 @@ namespace Echoes
                 finaleExported = false;
             }
             starInk.Frame.finaleAge = journey.StarFinaleAge;
-            if (!journey.StarFinaleActive || (starInk.Frame.archive?.Count ?? 0) == 0 ||
-                starInk.Frame.depth < Journey.StarFinaleDistance - .001f) return;
+            if (!journey.StarFinaleActive || !starInk.FinaleCaptured) return;
             if (finaleArtwork == null && journey.StarFinaleAge >= 1.15f)
                 finaleArtwork = new StarFinaleArtwork(starInk.Frame);
             if (finaleExported || journey.StarFinaleAge < KeepsakeEntrance || finaleArtwork?.Ready != true) return;

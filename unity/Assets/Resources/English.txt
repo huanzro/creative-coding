@@ -153,6 +153,13 @@ A/B 转向，张手走、握拳停。声音加速，岔口沿朝向进入通道�
 点按 A/B 放出图案。伸出食指可改变光迹走向。|Tap A/B to add a pattern. Point your index finger to guide the ribbon.
 A · 流线正在展开|A · Ribbon pattern growing
 B · 星纹正在展开|B · Star pattern growing
+A · 自由作画|A · Draw freely
+B · 跟随紫光|B · Follow the violet light
+A · 自由作画　　B · 跟随紫光绘图|A · Draw freely     B · Follow the violet light
+移向下一处紫光，继续描绘。|Move to the next violet light to continue.
+伸出食指，或按住鼠标拖到紫光。|Point your index finger, or hold and drag the mouse to the violet light.
+沿着紫光前进，发声可加速。|Follow the violet light. Use your voice to move faster.
+把指尖移到紫光处，继续描绘。|Bring your fingertip to the violet light to continue.
 一层|Level 1
 二层|Level 2
 三层|Level 3

@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$sources = 'Journey.cs', 'JourneyChapters.cs', 'JourneyStars.cs', 'JourneyForest.cs', 'ForestMaze.cs', 'JourneyMaze.cs', 'JourneyRuins.cs', 'JourneyRuinLoot.cs', 'JourneyRuinRetry.cs', 'RuinAtlas.cs', 'AtmosphereMotion.cs', 'ExhibitProtocol.cs', 'SpiritFrame.cs', 'OpeningTiming.cs', 'SpiritFlight.cs', 'FireflyCourse.cs' |
+$sources = 'Journey.cs', 'JourneyChapters.cs', 'JourneyStars.cs', 'StarGuideDrawing.cs', 'JourneyForest.cs', 'ForestMaze.cs', 'JourneyMaze.cs', 'JourneyRuins.cs', 'JourneyRuinLoot.cs', 'JourneyRuinRetry.cs', 'RuinAtlas.cs', 'AtmosphereMotion.cs', 'ExhibitProtocol.cs', 'SpiritFrame.cs', 'OpeningTiming.cs', 'SpiritFlight.cs', 'FireflyCourse.cs' |
     ForEach-Object { Join-Path $PSScriptRoot "../Assets/Scripts/$_" }
 Add-Type -Path $sources
 
@@ -321,6 +321,8 @@ Step $refused 5.3 0
 Assert ($refused.InStars -and $refused.RuinRetryOutcome -eq 'Kept' -and !$refused.RuinTradeCommitted) 'Refusing waives the toll and reaches Star Sea.'
 Pose $game Open .1 0
 Assert ($game.Phase -eq 'StarsCanvas' -and $game.Started) 'Ruins lead directly into the open Star Sea.'
+Assert ($game.StarMode -eq 'Choosing' -and $game.Distance -eq 0 -and
+    $game.Touch(0) -and $game.StarMode -eq 'Free' -and $game.StarLastStamp -eq 0) 'A chooses the original free canvas without placing a motif.'
 $game.SetHand([Echoes.Hand]::Missing)
 $initial = $game.Distance
 Assert ($game.Touch(0) -and $game.StarLastStamp -in 1..4 -and $game.StarInstruction.StartsWith('A ·')) 'A immediately places a trail and confirms it on stage.'
@@ -359,8 +361,42 @@ Assert ($saved.Restore($legacy) -and $saved.Phase -eq 'StarsCanvas' -and $saved.
 foreach ($seed in 1..40) {
     $draw = [Echoes.Journey]::new($seed)
     $draw.SelectChapter(2)
+    Assert ($draw.Touch(0)) 'Start the free gallery.'
     Assert ($draw.Touch(0) -and $draw.StarLastStamp -in 1..4 -and $draw.Touch(1) -and $draw.StarLastStamp -in 5..8) 'Both randomized motif pools are available immediately in each run.'
 }
+
+$testedGuides = [Collections.Generic.HashSet[int]]::new()
+foreach ($seed in 1..128) {
+    $guided = [Echoes.Journey]::new($seed)
+    $guided.SelectChapter(2)
+    Step $guided .5 .9
+    Assert ($guided.StarMode -eq 'Choosing' -and $guided.Distance -eq 0) 'The picture waits for the player to choose a mode.'
+    Assert ($guided.Touch(1) -and $guided.StarMode -eq 'Guided' -and
+        $guided.StarGuideTarget.Valid -and !$guided.Touch(0)) 'B chooses a random guide and ornaments wait for free drawing.'
+    $pattern = $guided.Checkpoint.starGuideId
+    if (!$testedGuides.Add($pattern)) { continue }
+    $guided.SetStarPointer([Echoes.StarTip]::new(0,0))
+    Step $guided 2 1
+    Assert ($guided.Distance -eq 0 -and $guided.Progress -eq 0) 'Noise and an off-route fingertip never complete the pattern.'
+    $restoredOnce = $false
+    for ($tick=0; $tick -lt 1700 -and !$guided.StarFinaleActive; $tick++) {
+        $guided.SetStarPointer($guided.StarGuideTarget)
+        $guided.Step(.04,.42)
+        if (!$restoredOnce -and $guided.Progress -gt .22) {
+            $resume = [Echoes.Journey]::new()
+            Assert ($resume.Restore($guided.Checkpoint) -and $resume.StarMode -eq 'Guided' -and
+                $resume.Checkpoint.starGuideId -eq $pattern -and [Math]::Abs($resume.Progress - $guided.Progress) -lt .0001) 'Restore the selected pattern and exact traced prefix.'
+            $guided = $resume
+            $restoredOnce = $true
+        }
+    }
+    Assert ($restoredOnce -and $guided.StarFinaleActive -and $guided.Progress -eq 1 -and
+        $guided.Distance -lt [Echoes.Journey]::StarFinaleDistance -and $guided.Checkpoint.starGuideStroke -ge 3) 'Following every stroke exports the whole pattern without waiting for free-flight distance.'
+    $finishedGuide = [Echoes.Journey]::new()
+    Assert ($finishedGuide.Restore($guided.Checkpoint) -and $finishedGuide.StarFinaleActive -and
+        $finishedGuide.Checkpoint.starGuideId -eq $pattern) 'A completed guided save returns to the same keepsake.'
+}
+Assert ($testedGuides.Count -eq 9) 'All nine random drawings are reachable.'
 
 function ReachesWall($maze,$node,$next) {
     while ($maze.Nodes[$next].Kind -eq 'Corridor') {
@@ -923,6 +959,7 @@ foreach ($chapter in 0, 1) {
 $starFlight = [Echoes.Journey]::new(83)
 $starFlight.StarCruiseSpeed = 1.2
 $starFlight.SelectChapter(2)
+$null = $starFlight.Touch(0)
 $starFlight.SetStarPointer([Echoes.StarTip]::new(.32,.59))
 Step $starFlight 1 0
 Assert ([Math]::Abs($starFlight.Distance - 1.2) -lt .015) 'Cruise tuning applies immediately upon entering Star Sea.'
@@ -937,6 +974,7 @@ Assert ($starFlight.StarSpeed -eq [Echoes.Journey]::MinimumStarCruiseSpeed) 'A l
 $ending = [Echoes.Journey]::new(72)
 $ending.StarCruiseSpeed = [Echoes.Journey]::MaximumStarCruiseSpeed
 $ending.SelectChapter(2)
+$null = $ending.Touch(0)
 Step $ending 29 1
 Assert (!$ending.StarFinaleActive -and $ending.Distance -lt [Echoes.Journey]::StarFinaleDistance) 'The finale waits for distance, including acceleration from cruise.'
 Step $ending 2 1
@@ -950,7 +988,8 @@ Step $ending 18 0
 Assert ($ending.Distance -eq [Echoes.Journey]::StarFinaleDistance -and
     $ending.StarFinaleAge -eq [Echoes.Journey]::StarFinaleDuration) 'The keepsake holds on screen until the player starts again.'
 $ending.Retry()
-Assert (!$ending.StarFinaleActive -and $ending.Distance -eq 0 -and $ending.Touch(1)) 'Retry opens a fresh Star Sea canvas.'
+Assert (!$ending.StarFinaleActive -and $ending.Distance -eq 0 -and $ending.StarMode -eq 'Choosing' -and
+    $ending.Touch(1) -and $ending.StarMode -eq 'Guided') 'Retry opens a fresh Star Sea choice.'
 
 $steeredPassage = [Echoes.Journey]::new(92)
 $steeredPassage.SelectChapter(1)

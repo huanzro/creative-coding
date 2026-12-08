@@ -8,10 +8,8 @@ namespace Echoes
     internal sealed class StarFinaleArtwork : IDisposable
     {
         private const int Width = 1600, Height = 900;
-        private static readonly Quaternion PrintAngle = Quaternion.Euler(8, -69, -6);
-        private readonly Vector3 printRight = PrintAngle * Vector3.right;
-        private readonly Vector3 printUp = PrintAngle * Vector3.up;
-        private readonly Vector3 printForward = PrintAngle * Vector3.forward;
+        private readonly Quaternion printAngle;
+        private readonly Vector3 printRight, printUp, printForward;
         private readonly Material material;
         private readonly Mesh paths;
         private readonly CommandBuffer render;
@@ -24,6 +22,10 @@ namespace Echoes
 
         public StarFinaleArtwork(StarInkFrame frame)
         {
+            printAngle = frame.guided ? Quaternion.identity : Quaternion.Euler(8, -69, -6);
+            printRight = printAngle * Vector3.right;
+            printUp = printAngle * Vector3.up;
+            printForward = printAngle * Vector3.forward;
             Shader shader = Resources.Load<Shader>("StarSea/FinaleArtwork");
             if (shader == null || !shader.isSupported) return;
             material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
@@ -72,7 +74,15 @@ namespace Echoes
                 }
             }
 
-            if (frame.archive != null)
+            if (frame.guided && frame.marks != null)
+            {
+                foreach (StarInkMark stroke in frame.marks)
+                {
+                    StarRibbonRenderer.SampleStroke(stroke.points, null, samples);
+                    AddPath(null, true);
+                }
+            }
+            else if (frame.archive != null)
             {
                 StarRibbonRenderer.SampleStroke(frame.archive, frame.cursor, samples);
                 if (samples.Count < 2)
@@ -93,12 +103,22 @@ namespace Echoes
                     AddPath(brush, false);
                 }
 
-            printCenter = PrintAngle * bounds.center;
-            float width = Mathf.Max(bounds.size.x, 3);
-            float height = Mathf.Max(bounds.size.y, .65f);
-            printScale = new Vector2(1.72f / width, Mathf.Min(1.40f / height, 11f / width));
+            printCenter = printAngle * bounds.center;
+            if (frame.guided)
+            {
+                float uniform = Mathf.Min(1.65f / Mathf.Max(.08f, bounds.size.x),
+                    1.40f / Mathf.Max(.08f, bounds.size.y * StarInkSpace.Aspect));
+                printScale = new Vector2(uniform, uniform * StarInkSpace.Aspect);
+            }
+            else
+            {
+                float width = Mathf.Max(bounds.size.x, 3);
+                float height = Mathf.Max(bounds.size.y, .65f);
+                printScale = new Vector2(1.72f / width, Mathf.Min(1.40f / height, 11f / width));
+            }
             wideDistance = bounds.extents.z + 1.31f * Mathf.Max(bounds.extents.x / (StarInkSpace.Aspect / (2 * StarProjection.Focal)),
                 bounds.extents.y * 2 * StarProjection.Focal);
+            if (frame.guided) wideDistance = Mathf.Max(1.15f * StarInkSpace.PerformerDepth, wideDistance);
 
             var mesh = new Mesh { name = "Complete Star Sea ink", indexFormat = IndexFormat.UInt32, hideFlags = HideFlags.HideAndDontSave };
             mesh.SetVertices(locations);
@@ -122,7 +142,7 @@ namespace Echoes
             lastPrint = print;
             float orbit = print ? 1 : OpeningStoryboard.Ease(1.75f, 7.4f, seconds);
             float paper = print ? 1 : OpeningStoryboard.Ease(7.05f, 9.40f, seconds);
-            Quaternion rotation = Quaternion.Slerp(Quaternion.identity, PrintAngle, orbit);
+            Quaternion rotation = Quaternion.Slerp(Quaternion.identity, printAngle, orbit);
             Vector3 target = Vector3.Lerp(frame.cursor, printCenter, orbit);
             float radius = Mathf.Lerp(StarInkSpace.PerformerDepth, wideDistance, orbit);
             Vector3 forward = rotation * Vector3.forward;

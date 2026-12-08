@@ -94,7 +94,9 @@ namespace Echoes
                     Vector3 mouse = Input.mousePosition;
                     float x = (mouse.x - area.x) / area.width;
                     float y = (Screen.height - mouse.y - area.y) / area.height;
-                    tip = new StarTip((x - .5f) / .82f + .5f, (y - .5f) / .71f + .5f);
+                    Rect aperture = journey.StarMode == StarDrawingMode.Guided && StageSplit ? view.StarWindow : default;
+                    Rect canvas = StarProjection.GuideCanvas(aperture);
+                    tip = new StarTip((x - canvas.x) / canvas.width, (y - canvas.y) / canvas.height);
                 }
             }
             journey.SetStarPointer(starBrush.Follow(tip, capture, now, Mathf.Min(.12f, Time.unscaledDeltaTime)));
