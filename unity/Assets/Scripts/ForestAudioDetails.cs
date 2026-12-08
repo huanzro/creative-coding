@@ -87,13 +87,25 @@ namespace Echoes
             return clip;
         }
 
-        public void Dispose()
+        public void RestoreAfterAudioReset()
         {
-            Object.Destroy(threat);
-            Object.Destroy(shaft);
+            if (threat != null) threat.Stop();
+            if (shaft != null)
+            {
+                shaft.Stop();
+                shaft.clip = null;
+            }
             if(webSnap!=null) Object.Destroy(webSnap);
             if(flowerSnap!=null) Object.Destroy(flowerSnap);
             if(chute!=null) Object.Destroy(chute);
+            webSnap = flowerSnap = chute = null;
+        }
+
+        public void Dispose()
+        {
+            RestoreAfterAudioReset();
+            Object.Destroy(threat);
+            Object.Destroy(shaft);
         }
     }
 }

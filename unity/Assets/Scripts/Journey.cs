@@ -453,8 +453,8 @@ namespace Echoes
         private void Complete()
         {
             string[] endings = {
-                "根光照亮了两处停歇点。触摸 A 或 B，沿光进遗迹。",
-                "你找到了离开遗迹的通道。触摸 A 或 B，去星海。"
+                "根光照亮了两处停歇点。触碰任一感应区，沿光进入遗迹。",
+                "你找到了离开遗迹的通道。触碰任一感应区，去星海。"
             };
             Change(Stage.Complete, endings[Chapter]);
             Progress = 1;
@@ -463,21 +463,21 @@ namespace Echoes
 
         private static float Clamp(float value) => Math.Max(0, Math.Min(1, value));
 
-        public string LeftLabel => InStars ? StarLeftLabel : Phase == Stage.Complete ? "A · 下一章" :
-            RuinLootOpen ? "A · 切换" : Phase == Stage.RuinRetry ? RuinRetryLeftLabel :
-            ForestMazeWalkArea ? "A · 左转" : "A · 向左";
+        public string LeftLabel => InStars ? StarLeftLabel : Phase == Stage.Complete ? "下一章" :
+            RuinLootOpen ? "切换选项" : Phase == Stage.RuinRetry ? RuinRetryLeftLabel :
+            ForestMazeWalkArea ? "左转" : "向左";
 
         public string RightLabel
         {
             get
             {
                 if (InStars) return StarRightLabel;
-                if (Phase == Stage.Complete) return "B · 下一章";
-                if (RuinLootOpen) return "B · 确认";
+                if (Phase == Stage.Complete) return "下一章";
+                if (RuinLootOpen) return "确认";
                 if (Phase == Stage.RuinRetry) return RuinRetryRightLabel;
                 if (RuinCanTake) return RuinTakeLabel;
-                if (ForestMazeWalkArea) return "B · 右转";
-                return "B · 向右";
+                if (ForestMazeWalkArea) return "右转";
+                return "向右";
             }
         }
     }

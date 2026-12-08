@@ -219,7 +219,7 @@ namespace Echoes
             AddRuinReleaseOption(RuinObjectKind.Brain, RuinBrains);
             ruinLootChoices.Add(new RuinLootChoice(RuinLootAction.Leave, RuinObjectKind.Chest, -1, 0, "保留收藏，返回挑选"));
             RuinLootIndex = 0;
-            Message = "再腾出一格就能带走「" + device.Label + "」。选中后按 B 一起确认。";
+            Message = "再腾出一格就能带走「" + device.Label + "」。触碰左侧切换，触碰右侧确认。";
         }
 
         private void AddRuinReleaseOption(RuinObjectKind kind, int available)

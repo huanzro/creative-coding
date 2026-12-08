@@ -463,12 +463,10 @@ namespace Echoes
             GUI.enabled = enabled && settings == null;
             if (!practice)
             {
-                string hint = ruinEnding ? (ruinSurvey ? "松开空格仰视 · Z 发声俯视" : "") :
-                    mazeWalking ? "A/B 转向 · 松开空格走 · 按住停" :
-                    stars ? "按住鼠标引导光迹 · Z / X 加速" : "空格握拳 · 松开张手 · Z轻声 · X加速";
-                LocaleGui.Label(new Rect(393, 651, 310, 25), hint, body);
-                Paint(new Rect(396, 680, 270, 4), new Color(1, 1, 1, .2f));
-                Paint(new Rect(396, 680, volume * 270, 4), new Color(.81f, .85f, 1));
+                string hint = ruinEnding && !ruinSurvey ? "" : PlayerActionHint(mazeWalking, stars, ruinSurvey);
+                GUI.Label(new Rect(393, 651, 282, 34), hint, body);
+                Paint(new Rect(396, 688, 270, 4), new Color(1, 1, 1, .2f));
+                Paint(new Rect(396, 688, volume * 270, 4), new Color(.81f, .85f, 1));
             }
             if (LocaleGui.Button(new Rect(687, 658, 76, 34), paused ? "继续" : "暂停", button)) pause();
             if (LocaleGui.Button(new Rect(770, 658, 76, 34), "重试", button)) retry();
@@ -490,6 +488,18 @@ namespace Echoes
             EndFrame(matrix);
         }
 
+        private static string RuinSurveyActionHint => EchoesLocale.T("触碰两侧转头 · 张手仰视 · 发声俯视",
+            "Touch to turn · Palm up · Voice down");
+
+        private static string PlayerActionHint(bool maze, bool stars, bool survey)
+        {
+            if (survey) return RuinSurveyActionHint;
+            if (maze) return EchoesLocale.T("触碰两侧感应区转向 · 张手前进 · 握拳停下",
+                "Touch to turn · Palm to walk · Fist to stop");
+            if (stars) return EchoesLocale.T("伸出食指引导 · 发声加速", "Point to steer · Hum to speed up");
+            return EchoesLocale.T("握拳再张手起飞 · 发声加速", "Open a fist to fly · Hum to speed up");
+        }
+
 #if UNITY_EDITOR
         internal void DrawEditorHud(string heading, string message, float voice, bool maze, bool stars, bool ending, bool survey)
         {
@@ -501,10 +511,9 @@ namespace Echoes
                 DrawStageText(new Rect(40, 26, 675, 40), heading, stageTitle);
                 DrawStageText(new Rect(40, 68, 790, 54), message, stageBody);
             }
-            string hint = survey ? "松开空格仰视 · Z 发声俯视" : maze ? "A/B 转向 · 松开空格走 · 按住停" :
-                stars ? "按住鼠标引导光迹 · Z / X 加速" : "空格握拳 · 松开张手 · Z轻声 · X加速";
             string energy = EchoesLocale.T("声音能量", "Voice energy") + $" {Mathf.Clamp01(voice):P0}";
-            DrawStageText(new Rect(40, ending ? 30 : 123, 880, 29), EchoesLocale.Text(hint) + "  ·  " + energy, stageBody);
+            DrawStageText(new Rect(40, ending ? 30 : 123, 880, 29),
+                PlayerActionHint(maze, stars, survey) + "  ·  " + energy, stageBody);
             EndFrame(matrix);
         }
 

@@ -325,9 +325,9 @@ Assert ($game.StarMode -eq 'Choosing' -and $game.Distance -eq 0 -and
     $game.Touch(0) -and $game.StarMode -eq 'Free' -and $game.StarLastStamp -eq 0) 'A chooses the original free canvas without placing a motif.'
 $game.SetHand([Echoes.Hand]::Missing)
 $initial = $game.Distance
-Assert ($game.Touch(0) -and $game.StarLastStamp -in 1..4 -and $game.StarInstruction.StartsWith('A ·')) 'A immediately places a trail and confirms it on stage.'
+Assert ($game.Touch(0) -and $game.StarLastStamp -in 1..4 -and $game.StarInstruction -eq '流线正在展开') 'The first input immediately places a ribbon and confirms it on stage.'
 $first = $game.StarLastStamp
-Assert ($game.Touch(1) -and $game.StarLastStamp -in 5..8 -and $game.StarInstruction.StartsWith('B ·')) 'B works without waiting for A or a gesture and confirms it on stage.'
+Assert ($game.Touch(1) -and $game.StarLastStamp -in 5..8 -and $game.StarInstruction -eq '星纹正在展开') 'The second input works without waiting for a gesture and names its pattern on stage.'
 Step $game 3.2 0
 Assert ([Math]::Abs($game.Distance - $initial - 3.2 * $game.StarCruiseSpeed) -lt .02 -and $game.Phase -eq 'StarsCanvas') 'Motifs extend while the player cruises at the ordinary forward speed.'
 Assert ($game.Touch(0) -and $game.StarLastStamp -in 1..4 -and $game.StarLastStamp -ne $first) 'Repeated A taps sample the same group without an immediate repeat.'

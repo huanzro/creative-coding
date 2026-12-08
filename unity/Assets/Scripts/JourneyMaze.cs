@@ -11,7 +11,7 @@ namespace Echoes
         private const float MazeTurnRate = 112f, MazeTapAngle = 12f;
         private const float MazeThroatLength = 2.0f, MazeApproachLength = 4.5f;
         private const float MazeReverseAngle = 108f, MazeForwardAngle = 72f;
-        internal const string MazeWalkHint = "A/B 转向，张手走、握拳停。声音加速，岔口沿朝向进入通道。";
+        internal const string MazeWalkHint = "触碰左右感应区转向。张手走，握拳停，发声加速。岔口沿朝向进入通道。";
         public const float MinimumMazeWalkScale = .65f, DefaultMazeWalkScale = 1.30f, MaximumMazeWalkScale = 2f;
         public const float MazeGuideDelay = 120f;
         private readonly List<int> mazePath = new List<int>();

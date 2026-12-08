@@ -96,25 +96,25 @@ namespace Echoes
             set => starCruiseSpeed = TuningValue(value, MinimumStarCruiseSpeed, MaximumStarCruiseSpeed, DefaultStarCruiseSpeed);
         }
         public int StarLastStamp { get; private set; }
-        internal string StarLeftLabel => StarMode == StarDrawingMode.Choosing ? "A · 自由作画" :
-            StarMode == StarDrawingMode.Free ? "A · 流线" : "";
-        internal string StarRightLabel => StarMode == StarDrawingMode.Choosing ? "B · 跟随紫光" :
-            StarMode == StarDrawingMode.Free ? "B · 星纹" : "";
+        internal string StarLeftLabel => StarMode == StarDrawingMode.Choosing ? "自由作画" :
+            StarMode == StarDrawingMode.Free ? "放出流线" : "";
+        internal string StarRightLabel => StarMode == StarDrawingMode.Choosing ? "跟随紫光" :
+            StarMode == StarDrawingMode.Free ? "放出星纹" : "";
 
         public string StarInstruction
         {
             get
             {
-                if (StarMode == StarDrawingMode.Choosing) return "A · 自由作画　　B · 跟随紫光绘图";
+                if (StarMode == StarDrawingMode.Choosing) return "触碰左侧感应区自由作画，触碰右侧感应区跟随紫光绘图。";
                 if (StarMode == StarDrawingMode.Guided)
                 {
-                    if (!StarPointer.Valid) return "伸出食指或按住鼠标，引导精灵飞向紫色萤火。";
+                    if (!StarPointer.Valid) return "伸出食指，引导精灵飞向紫色萤火。";
                     return StarGuidePenDown ? "飞向下一只紫萤。发声可加速。" : "飞到紫萤旁，从那里落笔。";
                 }
                 if (StarLastStamp > 0 && PoseTime - LastTouch < 1.35f)
-                    return StarLastStamp <= StarMotifs.PerGroup ? "A · 流线正在展开" : "B · 星纹正在展开";
-                return StarPointer.Valid ? "指尖引导光迹，发声加快飞行。按 A/B 让图案沿光迹长出。"
-                    : "点按 A/B 放出图案。伸出食指可改变光迹走向。";
+                    return StarLastStamp <= StarMotifs.PerGroup ? "流线正在展开" : "星纹正在展开";
+                return StarPointer.Valid ? "用指尖引导光迹。轻触左侧放流线，轻触右侧放星纹。"
+                    : "伸出食指改变光迹走向。轻触两侧感应区可放出图案。";
             }
         }
 

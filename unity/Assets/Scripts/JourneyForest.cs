@@ -422,7 +422,7 @@ namespace Echoes
                 EnterForestPlanting();
             else
                 Change(Stage.ForestExplore, Branch == ForestBranch.Shared
-                    ? "握拳后张手起飞。A 左、B 右，发声加速。带着三只黄萤飞向森林深处。"
+                    ? "握拳后张手起飞，带着三只黄萤进入森林。触碰左右感应区横移。"
                     : "");
         }
 

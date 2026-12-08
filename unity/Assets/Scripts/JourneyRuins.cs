@@ -112,7 +112,7 @@ namespace Echoes
         public RuinObject RuinNearbyClue { get; private set; }
         public bool RuinCanTake => Phase == Stage.RuinExplore && !RuinLootOpen && RuinSearchTarget != null &&
             !RuinChestOpening && RuinSearchTarget.Kind == RuinObjectKind.Chest;
-        public string RuinTakeLabel => "B · 打开宝箱";
+        public string RuinTakeLabel => "打开宝箱";
         public RuinPortal RuinApproach { get; private set; }
         public RuinPortal RuinUpperApproach => Phase == Stage.RuinExplore && !RuinWallReady ? FindRuinUpperPreview() : null;
         public RuinPortal RuinEntrance { get; private set; }
@@ -196,7 +196,7 @@ namespace Echoes
             RuinSearchTarget = RuinNearbyClue = null;
             RuinApproach = RuinEntrance = null;
             foreach (var item in CurrentRuinRoom.Objects) item.Reveal = 0;
-            ruinHint = room == 0 ? "握拳后张手，起跳向前滑翔。发声加速，按住 A / B 横移。" :
+            ruinHint = room == 0 ? "握拳后张手，起跳向前滑翔。触碰左右感应区横移。" :
                 CurrentRuinRoom.Style == 5 ? "墙后还有空间。沿两侧的微光找一找。" :
                 "张手起跳向前滑翔，发声可加速。可在岔口换层。";
             Change(Stage.RuinExplore, ruinHint);
@@ -357,7 +357,7 @@ namespace Echoes
             if (approached == RuinApproach) return;
             RuinApproach = approached;
             if (approached != null)
-                Message = approached.Hidden ? "裂缝里有光，还有一层空间。" : "前面有一条岔道。";
+                Message = approached.Hidden ? "沿着裂缝里的光，找找另一层入口。" : "靠近前方岔道，循提示进入。";
             else if (CueAge > 1.2f) Message = ruinHint;
         }
 

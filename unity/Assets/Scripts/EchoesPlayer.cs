@@ -29,6 +29,7 @@ namespace Echoes
         private Vector2? lastGuideMouse;
         private StarTip guideMouseTip;
         private float liveVoice, lastHandAt, lastAudioAt;
+        private int audioNeedsRestore;
 #if UNITY_WEBGL && !UNITY_EDITOR
         private float publishAt;
         private string published;
@@ -141,6 +142,7 @@ namespace Echoes
             openingSound = new OpeningSound(gameObject);
             travelSound = new TravelSound(gameObject);
             forestAudio = new ForestAudioDetails(gameObject);
+            AudioSettings.OnAudioConfigurationChanged += OnAudioConfigurationChanged;
             journey.ForestLateralScale = PlayerPrefs.GetFloat(LateralKey, Journey.DefaultForestLateralScale);
             journey.MazeWalkScale = PlayerPrefs.GetFloat(MazeKey, Journey.DefaultMazeWalkScale);
             journey.ForestWebRange = PlayerPrefs.GetFloat(WebKey, Journey.DefaultForestCaptureRange);
@@ -234,6 +236,12 @@ namespace Echoes
             }
             UpdateMazeMap(keyboard);
             view.Advance(journey);
+            if (System.Threading.Interlocked.Exchange(ref audioNeedsRestore, 0) != 0)
+            {
+                openingSound.RestoreAfterAudioReset();
+                travelSound.RestoreAfterAudioReset();
+                forestAudio.RestoreAfterAudioReset();
+            }
             openingSound.Follow(journey.IsOpening ? journey.OpeningTime : -1, paused);
             travelSound.Follow(journey, paused);
             forestAudio.Follow(journey,paused);
@@ -296,8 +304,7 @@ namespace Echoes
                 message = !journey.IsOpening && !journey.InStars && !journey.InPractice && journey.Phase != Stage.RuinRetry &&
                     !paused && inputReady && journey.Gesture == Hand.Missing
                     ? EchoesLocale.Text("请把手放回画面，张开手继续。") + " " + EchoesLocale.Text(message) : EchoesLocale.Text(message),
-                left = journey.InPractice ? EchoesLocale.T("向左", "Move left") : EchoesLocale.Text(journey.LeftLabel),
-                right = journey.InPractice ? EchoesLocale.T("向右", "Move right") : EchoesLocale.Text(journey.RightLabel),
+                left = EchoesLocale.Text(journey.LeftLabel), right = EchoesLocale.Text(journey.RightLabel),
                 phase = journey.Phase.ToString(), spirit = LocalSpirit,
                 starArtwork = includeArtwork && journey.InStars ? view.StarArtwork.ForProjection() : null
             };
@@ -934,8 +941,17 @@ namespace Echoes
                 !float.IsNaN(speed) && !float.IsInfinity(speed)) view.ScrollSpeed = Mathf.Clamp(speed, .25f, 2);
         }
 
+        private void OnAudioConfigurationChanged(bool deviceWasChanged)
+        {
+            // The playback objects and the recorded levels belong to separate paths.
+            // Regenerate the playback clips on the main thread without changing the microphone switch.
+            System.Threading.Interlocked.Exchange(ref audioNeedsRestore, 1);
+        }
+
         private void OnDisable()
         {
+            AudioSettings.OnAudioConfigurationChanged -= OnAudioConfigurationChanged;
+            System.Threading.Interlocked.Exchange(ref audioNeedsRestore, 0);
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             CloseCompanion();
 #endif

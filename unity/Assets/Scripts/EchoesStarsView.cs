@@ -55,7 +55,8 @@ namespace Echoes
             if (artwork.finaleAge >= FinaleWorldEnd) return;
             float rotation = sideways ? -90 : 0;
             Vector2 tip = default;
-            if (artwork.guided || artwork.penMark >= 0 && artwork.marks != null)
+            bool hasTip = artwork.guided || artwork.penMark >= 0 && artwork.marks != null;
+            if (hasTip)
             {
                 tip = StarProjection.PortraitPoint(artwork.cursor - artwork.Eye, artwork.window, area, mirror, sideways);
                 Vector2 hand = PortraitOffset(HandPosition, mirror, rotation);
@@ -68,8 +69,18 @@ namespace Echoes
             Texture ink = starInk.DrawPortrait(artwork, area, mirror, sideways);
             if (ink != null) Paint(area, new Color(1,1,1,opacity), ink);
             DrawCharacter(frame, center, center, size, mirror, rotation, extent, true, .72f * opacity, opacity);
-            if (artwork.guided || artwork.penMark >= 0)
-                DrawFinaleFingertip(tip, artwork.finaleAge, Mathf.Min(area.width, area.height) / 620f);
+            if (!hasTip) return;
+
+            float unit = Mathf.Min(area.width, area.height) / 620f;
+            if (artwork.finaleAge >= 0)
+                DrawFinaleFingertip(tip, artwork.finaleAge, unit);
+            else if (artwork.pointing && area.Contains(tip))
+            {
+                // Use the same projected point as the character's hand and draw over the character.
+                unit = Mathf.Max(.55f, unit);
+                Orb(tip.x, tip.y, 21 * unit, new Color(.23f, .77f, 1), .96f);
+                Orb(tip.x, tip.y, 7 * unit, new Color(.83f, 1, 1), 1);
+            }
         }
     }
 }

@@ -30,19 +30,19 @@ namespace Echoes
             { "收集黄色萤火\n它们会一路跟随你", "Collect yellow fireflies\nThey travel with you" },
             { "躲避红色萤火\n碰到会失去一只黄萤", "Avoid red fireflies\nA hit costs one yellow light" },
             { "小心藏着的怪物\n树冠有蛛网，地底有食人花", "Beware of hidden creatures\nWebs above, hungry flowers below" },
-            { "黄色萤火耗尽\n你会回到森林起点", "Run out of yellow lights\nand return to the forest entrance" },
+            { "沿路补充黄色萤火\n耗尽会回到森林起点", "Collect more yellow fireflies\nRunning out sends you back" },
             { "被蜘蛛或食人花抓住时\n消耗一只黄色萤火脱困", "Caught by a spider or a hungry flower?\nSpend one yellow firefly to escape." },
             { "一片树林里分出两条路，\n而我选了人少的一条", "Two paths diverged in a forest,\nand I chose the one less traveled." },
             { "欢迎来到机械林地", "Welcome to the Machine Grove" },
             { "机器真的都是对的吗？", "Are machines always right?" },
             { "一扇门挡住了去路\n想办法过去", "A gate blocks the path\nFind a way past it" },
             { "欢迎来到森林迷宫", "Welcome to the Forest Maze" },
-            { "前方是三层根渠迷宫\n入内后地图会显示 10 秒", "Three levels of the Root Maze\nThe map opens for 10 seconds" },
+            { "进入三层迷宫后先看地图\n地图只显示 10 秒", "Read the map on entering the maze\nIt is visible for only 10 seconds" },
             { "给上、下两个光位种光\n靠近光位，张手持续发声", "Plant at both the high and low sites\nOpen your hand and sustain a sound" },
             { "在心脏中央种光\n靠近光位，张手持续发声", "Plant a light in the machine's heart\nOpen your hand and sustain a sound" },
             { "收集藏品，换取金币\n心脏 3 · 大脑 4\n手机 5 · 电脑 6", "Collect items worth coins\nHeart 3 · Brain 4\nPhone 5 · Computer 6" },
-            { "靠近物品自动拾取\n留意发光的宝箱\n靠近后按 B 或鼠标右键打开",
-              "Move close to collect items\nWatch for glowing chests\nGet close, then press B or right-click" }
+            { "靠近物品自动拾取\n靠近发光的宝箱\n触碰右侧感应区打开",
+              "Move close to collect items\nApproach a glowing chest\nTouch the right sensor to open it" }
         };
 
         private readonly GuideSign[] guideSigns = new GuideSign[GuideCopy.GetLength(0)];
@@ -141,8 +141,8 @@ namespace Echoes
                 if (!visible) continue;
                 string copy = portal.Direction switch
                 {
-                    RuinDirection.Left => EchoesLocale.T("← 左侧子隧道\n按住 A 进入", "← Left passage\nHold A to enter"),
-                    RuinDirection.Right => EchoesLocale.T("→ 右侧子隧道\n按住 B 进入", "→ Right passage\nHold B to enter"),
+                    RuinDirection.Left => EchoesLocale.T("← 左侧子隧道\n持续触碰左侧感应区", "← Left passage\nHold the left sensor"),
+                    RuinDirection.Right => EchoesLocale.T("→ 右侧子隧道\n持续触碰右侧感应区", "→ Right passage\nHold the right sensor"),
                     RuinDirection.Upper => EchoesLocale.T("↑ 上层子隧道\n握拳后张手上升", "↑ Upper passage\nOpen your fist to rise"),
                     _ => EchoesLocale.T("↓ 下层子隧道\n下降时进入", "↓ Lower passage\nDescend to enter")
                 };

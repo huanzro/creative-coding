@@ -76,15 +76,15 @@ namespace Echoes
             if (message.StartsWith("背包")) return "Inventory full. Devices are locked once collected.";
             if (message.Contains("已入包并锁定")) return "Device collected and locked.";
             if (message.Contains("格全是已锁定")) return "Your bag is full of locked devices. This one stays here.";
-            if (message.StartsWith("再腾出")) return "Free one slot for this device, then press B to confirm.";
+            if (message.StartsWith("再腾出")) return "Free one slot. Touch left to change the choice, then touch right to confirm.";
             return message switch
             {
                 "宝箱打开，设备正在入包。" => "Chest open. Devices are moving into your bag.",
                 "沿岔道进入下一层。" => "Follow the passage into the next gallery.",
-                "裂缝里有光，还有一层空间。" => "Light filters through the seam. There is another floor.",
-                "前面有一条岔道。" => "A branch lies ahead.",
+                "沿着裂缝里的光，找找另一层入口。" => "Follow the light in the seam to look for another level.",
+                "靠近前方岔道，循提示进入。" => "Approach the next branch and follow its guide.",
                 "墙后还有空间。沿两侧的微光找一找。" => "There is space beyond the walls. Look for the faint lights on either side.",
-                _ => "Open a fist to jump and glide forward. Use your voice to speed up. Hold A/B to move sideways."
+                _ => "Open a fist to jump and glide. Touch either side sensor to move sideways."
             };
         }
 
@@ -146,14 +146,16 @@ namespace Echoes
 
                 if (journey.RuinSearchTarget != null)
                 {
-                    DrawRuinHint(hintY, EchoesLocale.T(journey.RuinTakeLabel, "B / Right · Open chest"), Amber, journey.RuinCanTake);
+                    DrawRuinHint(hintY, EchoesLocale.T("靠近宝箱，触碰右侧感应区打开",
+                        "Approach the chest and touch the right sensor"), Amber, journey.RuinCanTake);
                 }
                 else if (journey.RuinNearbyClue is RuinObject clue)
                 {
                     string side = clue.Lane < 0 ? EchoesLocale.T("← 左侧", "← Left") : clue.Lane > 0
                         ? EchoesLocale.T("→ 右侧", "→ Right") : EchoesLocale.T("↑ 前方", "↑ Ahead");
                     DrawRuinHint(hintY, side + (clue.Kind == RuinObjectKind.Chest
-                        ? EchoesLocale.T("有宝箱", " · Chest") : EchoesLocale.T("有亮着的托台", " · Lit display")), Amber, true);
+                        ? EchoesLocale.T(" · 靠近宝箱", " · Approach the chest")
+                        : EchoesLocale.T(" · 靠近托台拾取", " · Approach the display to collect")), Amber, true);
                 }
             }
 
@@ -164,8 +166,8 @@ namespace Echoes
         {
             var (text, tint) = portal.Direction switch
             {
-                RuinDirection.Left => (EchoesLocale.T("← 左岔道 · 空中也可按住 A", "← Left branch · Hold A"), GlassBlue),
-                RuinDirection.Right => (EchoesLocale.T("→ 右岔道 · 空中也可按住 B", "→ Right branch · Hold B"), GlassBlue),
+                RuinDirection.Left => (EchoesLocale.T("← 左岔道 · 持续触碰左侧感应区", "← Left branch · Hold the left sensor"), GlassBlue),
+                RuinDirection.Right => (EchoesLocale.T("→ 右岔道 · 持续触碰右侧感应区", "→ Right branch · Hold the right sensor"), GlassBlue),
                 RuinDirection.Upper => (EchoesLocale.T("↑ 上层入口 · 握拳后张手上升", "↑ Upper branch · Open fist"), MemoryViolet),
                 _ => (EchoesLocale.T("↓ 下层入口 · 下降时进入", "↓ Lower branch · Descend"), Mint)
             };
@@ -219,8 +221,7 @@ namespace Echoes
                 GUI.Label(new Rect(x + 18, y + 7, 270, 27), EchoesLocale.T("观察隧道骨架", "View the tunnel framework"), body);
                 GUI.Label(new Rect(x + width - 62, y + 7, 50, 27),
                     EchoesLocale.T($"{Mathf.CeilToInt(remaining)} 秒", $"{Mathf.CeilToInt(remaining)} s"), body);
-                GUI.Label(new Rect(x + 18, y + 34, width - 36, 30), EchoesLocale.T("A/B 左右看  ·  张手向上看  ·  发声向下看",
-                    "A/B turn · Open palm up · Sound down"), body);
+                GUI.Label(new Rect(x + 18, y + 34, width - 36, 30), RuinSurveyActionHint, body);
                 Paint(new Rect(x + 20, y + 66, width - 40, 2), Opacity(GlassBlue, .20f));
                 Paint(new Rect(x + 20, y + 66, (width - 40) * remaining / Journey.RuinSurveyDuration, 2), GlassBlue);
                 return;
@@ -229,8 +230,10 @@ namespace Echoes
             if (choosing)
             {
                 Paint(new Rect(32, 22, 326, 72), new Color(.018f, .037f, .059f, .94f));
-                DrawStageText(new Rect(47, 30, 294, 26), journey.RuinRetryLeftLabel, stageBody);
-                DrawStageText(new Rect(47, 60, 294, 26), journey.RuinRetryRightLabel, stageBody);
+                DrawStageText(new Rect(47, 30, 294, 26),
+                    EchoesLocale.T("触碰左侧感应区 · 同意交换", "Touch left to accept the trade"), stageBody);
+                DrawStageText(new Rect(47, 60, 294, 26),
+                    EchoesLocale.T("触碰右侧感应区 · 拒绝交换", "Touch right to decline the trade"), stageBody);
             }
             bool showLedger = phase == RuinRetryPhase.Valuation || choosing ||
                 phase == RuinRetryPhase.Accepted && journey.Age < 3.9f;

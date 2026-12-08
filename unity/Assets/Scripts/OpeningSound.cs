@@ -106,14 +106,22 @@ namespace Echoes
                 (.74 * Tone(x, hz) + .16 * Tone(x, hz * 2.01) + .10 * Tone(x, hz * 3.09));
         }
 
-        public void Dispose()
+        public void RestoreAfterAudioReset()
         {
             if (source != null)
             {
                 source.Stop();
-                UnityEngine.Object.Destroy(source);
+                source.clip = null;
             }
             if (clip != null) UnityEngine.Object.Destroy(clip);
+            clip = null;
+            lastTime = -1;
+        }
+
+        public void Dispose()
+        {
+            RestoreAfterAudioReset();
+            if (source != null) UnityEngine.Object.Destroy(source);
         }
     }
 }

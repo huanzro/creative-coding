@@ -21,8 +21,8 @@ namespace Echoes
                 float x = Mathf.Lerp(1025, 1222, (j.ForestLane + 1) * .5f);
                 Paint(new Rect(1025,160,197,3),new Color(.33f,.49f,.44f,.75f));
                 Orb(x,162,15,Amber,.83f);
-                LocaleGui.Label(new Rect(1017,172,86,24), "← 按住 A", body);
-                LocaleGui.Label(new Rect(1153,172,86,24), "按住 B →", body);
+                GUI.Label(new Rect(1017,172,86,24), EchoesLocale.T("← 向左", "← Left"), body);
+                GUI.Label(new Rect(1153,172,86,24), EchoesLocale.T("向右 →", "Right →"), body);
             }
             if (j.ForestPlantCharge > 0)
                 Paint(new Rect(1014, 198, 218 * Mathf.Clamp01(j.ForestPlantCharge), 3), Amber);

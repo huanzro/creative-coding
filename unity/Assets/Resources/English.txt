@@ -104,10 +104,6 @@ Windows 未发现串口。用 USB 数据线连接，再点「刷新端口」。|
 点击立即跳转。按 R 重跑本断点，点「恢复」读取正常存档。|Go directly to a checkpoint. R repeats it. Restore loads your normal save.
 食指引导|Finger tracking
 持续巡航|Cruising
-松开空格仰视 · Z 发声俯视|Release Space to look up · Z to look down
-A/B 转向 · 松开空格走 · 按住停|A/B turn · Release Space to walk · Hold to stop
-按住鼠标引导光迹 · Z / X 加速|Drag to draw · Z / X accelerates
-空格握拳 · 松开张手 · Z轻声 · X加速|Hold Space to make a fist · Z soft · X loud
 继续|Resume
 暂停|Pause
 重试|Retry
@@ -118,20 +114,19 @@ A/B 转向 · 松开空格走 · 按住停|A/B turn · Release Space to walk · 
 星海|Star Sea
 跳过 · Esc|Skip · Esc
 请把手放回画面，张开手继续。|Bring your hand back into frame and open your palm to continue.
-根光照亮了两处停歇点。触摸 A 或 B，沿光进遗迹。|Two roots are lit. Touch A or B to follow the light into the archive.
-你找到了离开遗迹的通道。触摸 A 或 B，去星海。|You found the way out. Touch A or B to reach the Star Sea.
-A · 流线|A · Flow
-A · 下一章|A · Next chapter
-A · 切换|A · Switch
-A · 左转|A · Turn left
-A · 向左|A · Left
+根光照亮了两处停歇点。触碰任一感应区，沿光进入遗迹。|Both roots are lit. Touch either sensor to follow the light into the archive.
+你找到了离开遗迹的通道。触碰任一感应区，去星海。|You found the way out. Touch either sensor to reach the Star Sea.
+放出流线|Release a ribbon
+下一章|Next chapter
+切换选项|Change selection
+左转|Turn left
+向左|Move left
 A · 看落点|A · See landing
 A · 看一眼|A · Inspect
-B · 星纹|B · Star pattern
-B · 下一章|B · Next chapter
-B · 确认|B · Confirm
-B · 右转|B · Turn right
-B · 向右|B · Right
+放出星纹|Release a star pattern
+确认|Confirm
+右转|Turn right
+向右|Move right
 B · 借一步|B · Cross
 看精灵捧光。先张手让系统看见你，再握拳半秒并张开，跟它一起放光。|Watch the sylph hold a light. Open your palm, hold a fist for half a second, then reopen to release it.
 张手轻声点亮近灯，再用舒适音量点亮远灯。键盘可按 Z 和 X。|With an open palm, sound softly to light the near lamp, then louder for the far lamp. Try Z and X on the keyboard.
@@ -139,7 +134,7 @@ B · 借一步|B · Cross
 石阶上的亮点是系统建议的落点。按 B 试着跨过去。|The lit step shows the suggested landing. Press B to cross.
 路线已亮。再按一次 B 授权跨过石阶。|The route is lit. Press B again to authorize the step.
 第三枚印记点亮了。跟着石阶上的绿芽往下走。|The third seal is lit. Follow the seedlings down the steps.
-握拳后张手起飞。A 左、B 右，发声加速。带着三只黄萤飞向森林深处。|Make a fist and open your palm to take off. A left, B right. Sound accelerates. Fly into the forest with three golden fireflies.
+握拳后张手起飞，带着三只黄萤进入森林。触碰左右感应区横移。|Open a fist to take off with three yellow fireflies. Touch the side sensors to move left or right.
 林路前方分成两道。|The forest path forks ahead.
 光脉在前方逐段亮起。|The lights ahead are coming on in sequence.
 靠近光位，张手发出稳定的声音。|Approach the seed bed with an open palm and a steady voice.
@@ -147,16 +142,16 @@ B · 借一步|B · Cross
 停在种光台上，张手，持续发声。|Stop at the seed bed, open your palm and hold a note.
 高处的根杯亮了。滑降到下方的裂石根盆。|The high root cup is lit. Glide down to the basin in the cracked stone.
 下方的根盆亮了。飞到另一侧的横枝根杯。|The lower basin is lit. Fly across to the cup in the branch.
-A/B 转向，张手走、握拳停。声音加速，岔口沿朝向进入通道。|Turn with A/B, open your palm to walk and close it to stop. Sound speeds you up. Face the passage you want at each junction.
+触碰左右感应区转向。张手走，握拳停，发声加速。岔口沿朝向进入通道。|Touch the side sensors to turn. Open your palm to walk, make a fist to stop, and hum to speed up. Face the passage you want.
 转向想走的入口，张手沿最接近朝向的隧道前进。|Face the passage you want and open your palm to move ahead.
-指尖引导光迹，发声加快飞行。按 A/B 让图案沿光迹长出。|Guide the ribbon with your fingertip. Sound accelerates flight. A/B grows patterns along the path.
-点按 A/B 放出图案。伸出食指可改变光迹走向。|Tap A/B to add a pattern. Point your index finger to guide the ribbon.
-A · 流线正在展开|A · Ribbon pattern growing
-B · 星纹正在展开|B · Star pattern growing
-A · 自由作画|A · Draw freely
-B · 跟随紫光|B · Follow the violet light
-A · 自由作画　　B · 跟随紫光绘图|A · Draw freely     B · Follow the violet light
-伸出食指或按住鼠标，引导精灵飞向紫色萤火。|Point your index finger or hold the mouse to guide the spirit toward the violet firefly.
+用指尖引导光迹。轻触左侧放流线，轻触右侧放星纹。|Guide the trail with your fingertip. Tap the left sensor for ribbons or the right for star patterns.
+伸出食指改变光迹走向。轻触两侧感应区可放出图案。|Point your index finger to steer the trail. Tap either sensor to release a pattern.
+流线正在展开|A ribbon pattern is growing
+星纹正在展开|A star pattern is growing
+自由作画|Draw freely
+跟随紫光|Follow the violet lights
+触碰左侧感应区自由作画，触碰右侧感应区跟随紫光绘图。|Touch the left sensor to draw freely or the right sensor to follow the violet lights.
+伸出食指，引导精灵飞向紫色萤火。|Point your index finger to guide the spirit toward the violet firefly.
 飞向下一只紫萤。发声可加速。|Fly toward the next violet firefly. Use your voice to speed up.
 飞到紫萤旁，从那里落笔。|Fly to the violet firefly to start the next stroke.
 一层|Level 1
@@ -166,8 +161,11 @@ A · 自由作画　　B · 跟随紫光绘图|A · Draw freely     B · Follow 
 去终点|Finish
 收起地图|Close map
 迷宫地图|Maze map
-A · 同意交换|A · Accept the trade
-B · 拒绝交换|B · Decline the trade
+向左看|Look left
+向右看|Look right
+同意交换|Accept the trade
+拒绝交换|Decline the trade
+打开宝箱|Open chest
 根渠迷宫|Rootwork maze
 隐藏路线|Hide route
 指路到出口|Show route to exit
@@ -185,8 +183,6 @@ B · 拒绝交换|B · Decline the trade
 *，朝向标出的通道。| toward the marked passage.
 *随行萤火|Fireflies
 *种下根光|Root lights
-← 按住 A|← Hold A
-按住 B →|Hold B →
 把光种在根边|Seed light beside the roots
 穿过光桥|Cross the light bridge
 风廊|Wind gallery
@@ -216,10 +212,12 @@ B · 拒绝交换|B · Decline the trade
 摄像头资源不完整，请从仓库运行或重新构建 Windows 版|Camera assets missing. Run from the repository or rebuild Windows.
 无法启动本机摄像头连接，请重试|Unable to start local camera tracking. Retry.
 未启用|Disabled
-未找到麦克风|No microphone found
-麦克风无法开启|Microphone could not start
+未找到麦克风，等待连接|Waiting for a microphone
+正在连接麦克风|Connecting microphone
+麦克风暂不可用，正在重连|Microphone unavailable · Reconnecting
+麦克风暂时无信号|Microphone signal temporarily unavailable
+麦克风断开，正在重连|Microphone disconnected · Reconnecting
 安静 2 秒|Quiet for 2 seconds
-麦克风信号中断|Microphone signal lost
 *安静 |Quiet for
 * 秒| s
 *舒适哼声 |Hum softly for

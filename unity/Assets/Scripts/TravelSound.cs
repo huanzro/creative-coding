@@ -18,6 +18,7 @@ namespace Echoes
         private bool dialoguePaused;
         private bool priceSpoken, finaleStarted, finalePaused, dialogueEnglish;
         private AudioClip finalePiano, priceLine;
+        private int musicSample;
 
         public TravelSound(GameObject owner)
         {
@@ -366,7 +367,12 @@ namespace Echoes
                 music.clip = ComposeJourneyMusic();
                 music.volume = gain;
             }
-            if (!music.isPlaying) music.Play();
+            if (music.isPlaying) musicSample = music.timeSamples;
+            else
+            {
+                music.Play();
+                if (musicSample > 0) music.timeSamples = Mathf.Min(musicSample, music.clip.samples - 1);
+            }
             music.volume = Mathf.MoveTowards(music.volume, gain, Time.unscaledDeltaTime * .40f);
         }
 
@@ -683,39 +689,52 @@ namespace Echoes
 
         private static double Tone(double t,double hz) => Math.Sin(t*hz*2*Math.PI);
 
+        public void RestoreAfterAudioReset()
+        {
+            if (source != null) source.Stop();
+            ClearTrack(music, true);
+            ClearTrack(wind, true);
+            ClearTrack(machinery);
+            ClearTrack(dialogue);
+            ClearTrack(piano);
+            Release(ref finalePiano);
+            Release(ref priceLine);
+            Release(ref forestMachineLoop);
+            Release(ref archiveLoop);
+            Release(ref starsLoop);
+            Release(starChimes);
+            Release(machineScenes);
+            Release(rescues);
+            Release(cues);
+            dialoguePhase = RuinRetryPhase.Inactive;
+            dialoguePaused = priceSpoken = finaleStarted = finalePaused = false;
+        }
+
+        private static void ClearTrack(AudioSource track, bool ownsClip = false)
+        {
+            if (track == null) return;
+            track.Stop();
+            var clip = track.clip;
+            track.clip = null;
+            if (ownsClip) Release(ref clip);
+        }
+
+        private static void Release(ref AudioClip clip)
+        {
+            if (clip != null) UnityEngine.Object.Destroy(clip);
+            clip = null;
+        }
+
+        private static void Release(AudioClip[] clips)
+        {
+            for (int i = 0; i < clips.Length; i++) Release(ref clips[i]);
+        }
+
         public void Dispose()
         {
-            if (music!=null)
-            {
-                music.Stop();
-                if (music.clip!=null) UnityEngine.Object.Destroy(music.clip);
-                UnityEngine.Object.Destroy(music);
-            }
-            if (piano!=null) UnityEngine.Object.Destroy(piano);
-            if (dialogue!=null) UnityEngine.Object.Destroy(dialogue);
-            if (finalePiano!=null) UnityEngine.Object.Destroy(finalePiano);
-            if (priceLine!=null) UnityEngine.Object.Destroy(priceLine);
-            if(source!=null) UnityEngine.Object.Destroy(source);
-            if(wind!=null)
-            {
-                if(wind.clip!=null) UnityEngine.Object.Destroy(wind.clip);
-                UnityEngine.Object.Destroy(wind);
-            }
-            if(machinery!=null)
-            {
-                UnityEngine.Object.Destroy(machinery);
-            }
-            if(forestMachineLoop!=null) UnityEngine.Object.Destroy(forestMachineLoop);
-            if(archiveLoop!=null) UnityEngine.Object.Destroy(archiveLoop);
-            if(starsLoop!=null) UnityEngine.Object.Destroy(starsLoop);
-            foreach(var clip in starChimes)
-                if(clip!=null) UnityEngine.Object.Destroy(clip);
-            foreach(var clip in machineScenes)
-                if(clip!=null) UnityEngine.Object.Destroy(clip);
-            foreach(var clip in rescues)
-                if(clip!=null) UnityEngine.Object.Destroy(clip);
-            foreach(var clip in cues)
-                if(clip!=null) UnityEngine.Object.Destroy(clip);
+            RestoreAfterAudioReset();
+            foreach (var track in new[] { source, wind, machinery, dialogue, piano, music })
+                if (track != null) UnityEngine.Object.Destroy(track);
         }
     }
 }

@@ -69,10 +69,10 @@ namespace Echoes
             ? (int)Math.Round(RuinOfferedTokens * EaseRetry(.8f, RuinValuationFirstLineDuration, Age))
             : retryPhase == RuinRetryPhase.Accepted && Age >= 2.55f ? RuinTokenCost : RuinOfferedTokens;
 
-        public string RuinRetryLeftLabel => retryPhase == RuinRetryPhase.Survey ? "A · 向左看" :
-            retryPhase == RuinRetryPhase.Bargain ? "A · 同意交换" : "";
-        public string RuinRetryRightLabel => retryPhase == RuinRetryPhase.Survey ? "B · 向右看" :
-            retryPhase == RuinRetryPhase.Bargain ? "B · 拒绝交换" : "";
+        public string RuinRetryLeftLabel => retryPhase == RuinRetryPhase.Survey ? "向左看" :
+            retryPhase == RuinRetryPhase.Bargain ? "同意交换" : "";
+        public string RuinRetryRightLabel => retryPhase == RuinRetryPhase.Survey ? "向右看" :
+            retryPhase == RuinRetryPhase.Bargain ? "拒绝交换" : "";
 
         public string RuinRetryClue => Message;
 
