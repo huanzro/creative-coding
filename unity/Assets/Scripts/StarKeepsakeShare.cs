@@ -1,13 +1,12 @@
 using System;
 using System.IO;
-using System.Text;
 #if UNITY_WEBGL && !UNITY_EDITOR
 using System.Runtime.InteropServices;
 #else
 using System.Net;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
-using System.Threading;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Threading.Tasks;
 #endif
 using UnityEngine;
 
@@ -15,22 +14,29 @@ namespace Echoes
 {
     internal sealed class StarKeepsakeShare : IDisposable
     {
-        private readonly byte[] png;
         public string LocalPath { get; }
-        public Texture2D Qr { get; }
+        public Texture2D Qr { get; private set; }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
+        private readonly byte[] png;
+        public bool Publishing => false;
         [DllImport("__Internal")] private static extern void EchoesDownloadKeepsake(byte[] image, int size);
 #else
-        private readonly TcpListener listener;
-        private readonly string route;
-        private volatile bool serving;
+        private const string ShareBase = "https://echoes-keepsakes-1209.tanbowl.chatgpt.site/p/";
+        private const string UploadKey = "ECHOES_KEEPSAKE_UPLOAD_TOKEN";
+        private static readonly HttpClient Client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) {
+            Timeout = TimeSpan.FromSeconds(12)
+        };
+        private readonly string url;
+        private Task<bool> publication;
+        public bool Publishing => publication != null;
 #endif
 
         public StarKeepsakeShare(byte[] png)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
             this.png = png;
-#if !UNITY_WEBGL || UNITY_EDITOR
+#else
             try
             {
                 string folder = Path.Combine(Application.persistentDataPath, "Star Sea keepsakes");
@@ -43,26 +49,52 @@ namespace Echoes
                 LocalPath = null;
                 Debug.LogWarning("Could not write the Star Sea keepsake: " + e.Message);
             }
-            try
-            {
-                IPAddress address = PrivateAddress();
-                if (address == null) return;
-                listener = new TcpListener(address, 0);
-                listener.Start(4);
-                route = "/e/" + Guid.NewGuid().ToString("N").Substring(0, 16);
-                Qr = StarKeepsakeQr.Texture("http://" + listener.LocalEndpoint + route);
-                if (Qr == null) { listener.Stop(); return; }
-                serving = true;
-                var server = new Thread(Serve) { IsBackground = true, Name = "Star Sea keepsake" };
-                server.Start();
-            }
-            catch (Exception e) when (e is SocketException || e is NetworkInformationException)
-            {
-                listener?.Stop();
-                Debug.LogWarning("Star Sea keepsake QR is unavailable: " + e.Message);
-            }
+
+            string key = Environment.GetEnvironmentVariable(UploadKey);
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+            if (string.IsNullOrEmpty(key)) key = Environment.GetEnvironmentVariable(UploadKey, EnvironmentVariableTarget.User);
+#endif
+            if (string.IsNullOrWhiteSpace(key)) return;
+            url = ShareBase + Guid.NewGuid().ToString("N");
+            publication = PublishAsync(url, png, key);
 #endif
         }
+
+        public void Update()
+        {
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (publication == null || !publication.IsCompleted) return;
+            bool ready = publication.Status == TaskStatus.RanToCompletion && publication.Result;
+            if (publication.IsFaulted)
+                Debug.LogWarning("Star Sea keepsake upload failed: " + publication.Exception.GetBaseException().GetType().Name);
+            publication = null;
+            if (ready) Qr = StarKeepsakeQr.Texture(url);
+#endif
+        }
+
+#if !UNITY_WEBGL || UNITY_EDITOR
+        private static async Task<bool> PublishAsync(string url, byte[] png, string key)
+        {
+            const int attempts = 3;
+            for (int attempt = 0; attempt < attempts; attempt++)
+            {
+                try
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Put, url) { Content = new ByteArrayContent(png) };
+                    request.Content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+                    request.Headers.Add("X-Echoes-Upload-Key", key);
+                    using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+                    if (response.StatusCode == HttpStatusCode.NoContent) return true;
+                    int code = (int)response.StatusCode;
+                    if (code != 408 && code != 429 && code < 500) return false;
+                }
+                catch (HttpRequestException) { }
+                catch (OperationCanceledException) { }
+                if (attempt + 1 < attempts) await Task.Delay(650 * (attempt + 1)).ConfigureAwait(false);
+            }
+            return false;
+        }
+#endif
 
         public void Open()
         {
@@ -73,86 +105,8 @@ namespace Echoes
 #endif
         }
 
-#if !UNITY_WEBGL || UNITY_EDITOR
-        private static IPAddress PrivateAddress()
-        {
-            IPAddress selected = null;
-            int best = 0;
-            foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
-            {
-                bool wifi = adapter.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
-                string label = (adapter.Name + " " + adapter.Description).ToLowerInvariant();
-                bool hotspot = label.Contains("wi-fi direct") || label.Contains("hosted network");
-                if (adapter.OperationalStatus != OperationalStatus.Up ||
-                    (!wifi && !hotspot && adapter.NetworkInterfaceType != NetworkInterfaceType.Ethernet &&
-                        adapter.NetworkInterfaceType != NetworkInterfaceType.GigabitEthernet)) continue;
-                if ((!hotspot && label.Contains("virtual")) || label.Contains("vpn") || label.Contains("hyper-v")) continue;
-                IPInterfaceProperties network = adapter.GetIPProperties();
-                int priority = 1 + (wifi ? 2 : 0) + (network.GatewayAddresses.Count > 0 ? 4 : 0) + (hotspot ? 10 : 0);
-                foreach (UnicastIPAddressInformation entry in network.UnicastAddresses)
-                {
-                    if (priority <= best || entry.Address.AddressFamily != AddressFamily.InterNetwork) continue;
-                    byte[] ip = entry.Address.GetAddressBytes();
-                    if (ip[0] != 10 && !(ip[0] == 192 && ip[1] == 168) && !(ip[0] == 172 && ip[1] >= 16 && ip[1] <= 31))
-                        continue;
-                    selected = entry.Address;
-                    best = priority;
-                }
-            }
-            return selected;
-        }
-
-        private void Serve()
-        {
-            while (serving)
-            {
-                try
-                {
-                    using (TcpClient client = listener.AcceptTcpClient())
-                    {
-                        client.ReceiveTimeout = 1500;
-                        client.SendTimeout = 1800;
-                        using (NetworkStream connection = client.GetStream()) Respond(connection);
-                    }
-                }
-                catch (Exception e) when (e is IOException || e is SocketException ||
-                    e is ObjectDisposedException || e is InvalidOperationException) { }
-            }
-        }
-
-        private void Respond(NetworkStream connection)
-        {
-            // Only this one image is served. No file path from the phone reaches the filesystem.
-            var request = new byte[4096];
-            int count = 0;
-            string headers = "";
-            while (count < request.Length)
-            {
-                int received = connection.Read(request, count, request.Length - count);
-                if (received <= 0) return;
-                count += received;
-                headers = Encoding.ASCII.GetString(request, 0, count);
-                if (headers.Contains("\r\n\r\n")) break;
-            }
-            int lineEnd = headers.IndexOf("\r\n", StringComparison.Ordinal);
-            if (lineEnd < 0) return;
-            string[] line = headers.Substring(0, lineEnd).Split(' ');
-            bool available = line.Length == 3 && (line[0] == "GET" || line[0] == "HEAD") && line[1] == route;
-            string response = available
-                ? "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Disposition: attachment; filename=\"Echoes-of-Light.png\"\r\nContent-Length: " + png.Length
-                : "HTTP/1.1 404 Not Found\r\nContent-Length: 0";
-            byte[] header = Encoding.ASCII.GetBytes(response + "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n");
-            connection.Write(header, 0, header.Length);
-            if (available && line[0] == "GET") connection.Write(png, 0, png.Length);
-        }
-#endif
-
         public void Dispose()
         {
-#if !UNITY_WEBGL || UNITY_EDITOR
-            serving = false;
-            listener?.Stop();
-#endif
             if (Qr != null) UnityEngine.Object.Destroy(Qr);
         }
     }

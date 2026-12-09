@@ -20,6 +20,7 @@ namespace Echoes
                 finalePaper = journey.StarPaper;
                 finaleExported = false;
             }
+            finaleShare?.Update();
             starInk.Frame.finaleAge = journey.StarFinaleAge;
             if (!journey.StarFinaleActive || !starInk.FinaleCaptured) return;
             if (finaleArtwork == null && journey.StarFinaleAge >= 1.15f)
@@ -71,8 +72,12 @@ namespace Echoes
                 var qr = new Rect(Width - 174,Height - 194,size,size);
                 Paint(qr, Color.white, finaleShare.Qr);
                 GUI.Label(new Rect(qr.x - 38, qr.yMax + 3,size + 76,34),
-                    EchoesLocale.T("同一网络扫码保存", "Scan on the same network"), finaleCaption);
+                    EchoesLocale.T("扫码下载作品", "Scan to download"), finaleCaption);
             }
+            else if (Application.platform != RuntimePlatform.WebGLPlayer)
+                GUI.Label(new Rect(Width - 212,Height - 55,224,32),
+                    finaleShare.Publishing ? EchoesLocale.T("正在生成下载二维码…", "Preparing download code…")
+                    : EchoesLocale.T("公网二维码暂不可用", "Download code unavailable"), finaleCaption);
             if (finaleShare.LocalPath != null || Application.platform == RuntimePlatform.WebGLPlayer)
             {
                 string download = Application.platform == RuntimePlatform.WebGLPlayer

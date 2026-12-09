@@ -5,10 +5,10 @@ using UnityEngine;
 
 namespace Echoes
 {
-    // A fixed version 3-L QR code is sufficient for an IPv4 URL and its session route token.
+    // Version 5-L fits the public HTTPS URL and the work's unlisted identifier.
     internal static class StarKeepsakeQr
     {
-        private const int Size = 29, DataWords = 55, CorrectionWords = 15, Quiet = 4;
+        private const int Size = 37, DataWords = 108, CorrectionWords = 26, Quiet = 4;
 
         public static Texture2D Texture(string url)
         {
@@ -33,7 +33,7 @@ namespace Echoes
         internal static bool[,] Encode(string url)
         {
             byte[] bytes = Encoding.ASCII.GetBytes(url);
-            if (bytes.Length > 53) return null;
+            if (bytes.Length > DataWords - 2) return null;
             var bits = new List<bool>(DataWords * 8);
             void Append(int value, int count)
             {
@@ -78,7 +78,7 @@ namespace Echoes
             Finder(3,Size-4);
             for (int y = -2; y <= 2; y++)
                 for (int x = -2; x <= 2; x++)
-                    Reserve(22 + x,22 + y,Math.Max(Math.Abs(x),Math.Abs(y)) != 1);
+                    Reserve(Size - 7 + x,Size - 7 + y,Math.Max(Math.Abs(x),Math.Abs(y)) != 1);
             const int formatLowMaskZero = 0x77C4;
             bool Format(int index) => ((formatLowMaskZero >> index) & 1) != 0;
             for (int i = 0; i < 6; i++) Reserve(8,i,Format(i));

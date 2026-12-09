@@ -33,6 +33,7 @@ namespace Echoes
         public string starArtwork;
         public int starDrawingMode, starGuideId, starGuideWaypoint;
         public float starGuideDepth, starGuideAimX, starGuideAimY;
+        public double starGuideElapsed;
         public StarGuideSample[] starGuideInk;
         public int forestSeed, forestReserve, forestLane, forestBranch, forestSites, forestDepth;
         public int ruinSeed, ruinRoom, ruinVisited;
@@ -185,6 +186,7 @@ namespace Echoes
             ruin = (int)RuinResult, starDepth = InStars ? Distance : 0, starTime = InStars ? Time : 0,
             starDrawingMode = (int)StarMode, starGuideId = starGuideId, starGuideWaypoint = starGuideWaypoint,
             starGuideDepth = starGuideDepth, starGuideAimX = StarGuideAim.X, starGuideAimY = StarGuideAim.Y,
+            starGuideElapsed = InStars && StarMode == StarDrawingMode.Guided ? starGuideElapsed : 0,
             starGuideInk = InStars && StarMode == StarDrawingMode.Guided ? starGuideInk.ToArray() : null,
             ruinSeed = ruinSeed, ruinRoom = ruinRoomId, ruinVisited = ruinVisited, ruinFinds = (long)ruinFinds,
             ruinFindsExtra = (long)ruinFindsExtra, ruinOpenLow = (long)ruinOpenLow, ruinOpenHigh = (long)ruinOpenHigh, ruinHeartSeen = ruinHeartSeen,

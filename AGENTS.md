@@ -51,6 +51,8 @@
 
 - **2026-12-09 · 星海引导开场光迹**。进入跟随紫光模式时，笔尖立即带出随飞行延伸的光迹，并在第一只紫萤处接上正式笔画。导出的图案从第一只紫萤处落笔。Windows Unity Play Mode 复现旧版问题，并用模拟输入核对主画面、独立人物窗、首笔衔接和九种图案导出。`TestJourney.ps1` 通过。
 
+- **2026-12-09 · 星海引导限时与公网作品二维码**。选「跟随紫光」后最多绘制 40 秒，暂停和存档保留进度，到时将已有笔迹交给原结尾。Windows 展台上传原始 PNG 后显示公网二维码，任何扫码者可匿名下载，游戏关闭后链接仍有效。当前展台账户已配置上传，更换设备时由维护者配置 `ECHOES_KEEPSAKE_UPLOAD_TOKEN`。下载服务源码见 `services/star-keepsakes/worker.mjs`。Windows Unity Play Mode 验证 40 秒结束、未完成的笔画导出及二维码，匿名下载的 1600×900 PNG 与本机原图哈希一致。`TestJourney.ps1`、`TestRuinLoot.ps1`、`TestMazeNavigation.ps1`、`TestForestTuning.ps1` 通过。[公网作品下载入口](https://echoes-keepsakes-1209.tanbowl.chatgpt.site/)
+
 ## GitHub
 
 1. 在本仓库检查未提交变更，读取 `origin/main` 的新进展。保留组员的改动。当前任务若从站点的检出目录开始，将相关网页源码同步回本仓库。

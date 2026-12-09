@@ -429,6 +429,30 @@ foreach ($seed in 1..128) {
 }
 Assert ($testedGuides.Count -eq 9) 'All nine random drawings are reachable.'
 
+$timedGuide = [Echoes.Journey]::new(917)
+$timedGuide.SelectChapter(2)
+$timedGuide.Step(45,0)
+Assert ($timedGuide.StarMode -eq 'Choosing' -and $timedGuide.Touch(1)) 'Waiting at mode selection does not use any drawing time.'
+$timedGuide.SetStarPointer($timedGuide.StarGuideTarget)
+for ($tick=0; $tick -lt 800; $tick++) {
+    $timedGuide.Step(.03125,0)
+    if ($timedGuide.Checkpoint.starGuideWaypoint -gt 0) { $timedGuide.SetStarPointer([Echoes.StarTip]::new(-1,-1)) }
+}
+$timedSave = $timedGuide.Checkpoint
+Assert ($timedSave.starGuideElapsed -eq 25 -and $timedSave.starGuideInk.Length -gt 0 -and !$timedGuide.StarFinaleActive) 'The guide records partial artwork until its playing-time limit.'
+$timedResume = [Echoes.Journey]::new()
+Assert ($timedResume.Restore($timedSave)) 'A save restores both the unfinished work and its time budget.'
+for ($tick=0; $tick -lt 479; $tick++) { $timedResume.Step(.03125,0) }
+Assert (!$timedResume.StarFinaleActive -and $timedResume.Checkpoint.starGuideElapsed -eq 39.96875) 'The existing ending cannot start early just because the guide is unfinished.'
+$timedResume.Step(.03125,0)
+$timedEnd = $timedResume.Checkpoint
+Assert ($timedResume.StarFinaleActive -and $timedResume.StarFinaleAge -eq 0 -and !$timedResume.StarGuideTarget.Valid -and
+    $timedEnd.starGuideElapsed -eq 40 -and $timedEnd.starGuideInk.Length -ge $timedSave.starGuideInk.Length -and
+    $timedEnd.starGuideWaypoint -eq $timedSave.starGuideWaypoint) 'At 40 seconds the lights stop and the unfinished artwork enters the original ending.'
+$timedResume.Step(2,.8)
+Assert ($timedResume.Distance -eq $timedEnd.starDepth -and $timedResume.Checkpoint.starGuideInk.Length -eq $timedEnd.starGuideInk.Length) 'The ending holds the drawing at its last point.'
+Assert ($timedGuide.Restore($timedEnd) -and $timedGuide.StarFinaleActive) 'Restoring a timed-out artwork goes directly back to its ending.'
+
 function ReachesWall($maze,$node,$next) {
     while ($maze.Nodes[$next].Kind -eq 'Corridor') {
         $edge=$maze.Connections($next) | Where-Object { $_.Other($next) -ne $node } | Select-Object -First 1
