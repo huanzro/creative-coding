@@ -72,6 +72,7 @@ namespace Echoes
         private float prevTime, penTime;
         private int shownGuideSamples, removedGuideSamples, lastGuideStroke = -1;
         private StarInkMark guideStroke;
+        private StarInkMark guideLeadIn;
         private float distanceToGrowth, lastGrowth = float.NegativeInfinity, flyCheckAt;
         private int fireflies;
         private int paper = -1;
@@ -189,6 +190,24 @@ namespace Echoes
                 frame.guidePoint = GuidedPoint(journey.StarGuideTarget, journey.StarGuideTargetDepth);
 
             IReadOnlyList<StarGuideSample> ink = journey.StarGuideInk;
+            // Show a short tail at takeoff while the artwork still starts at the first firefly.
+            if (ink.Count == 0 && !journey.StarFinaleActive)
+            {
+                if (guideLeadIn == null)
+                {
+                    Vector3 tail = frame.cursor + new Vector3(.22f, -.10f, -.36f);
+                    guideLeadIn = new StarInkMark { origin = tail, points = new List<Vector3>(32) { tail } };
+                    Add(guideLeadIn);
+                }
+                var points = guideLeadIn.points;
+                if ((frame.cursor - points[points.Count - 1]).sqrMagnitude >= .025f * .025f)
+                    AppendPoint(points, frame.cursor);
+            }
+            else if (guideLeadIn != null)
+            {
+                if (ink.Count > 0) AppendPoint(guideLeadIn.points, GuidedPoint(ink[0]));
+                guideLeadIn = null;
+            }
             shownGuideSamples = Mathf.Max(0, shownGuideSamples - (journey.StarGuideSamplesRemoved - removedGuideSamples));
             removedGuideSamples = journey.StarGuideSamplesRemoved;
             for (int i = shownGuideSamples; i < ink.Count; i++)
@@ -212,7 +231,7 @@ namespace Echoes
             }
             if (shownGuideSamples != ink.Count) Revision++;
             shownGuideSamples = ink.Count;
-            StarInkMark active = journey.StarGuidePenDown ? guideStroke : null;
+            StarInkMark active = guideLeadIn ?? (journey.StarGuidePenDown ? guideStroke : null);
             if (pen != active) frame.historyVersion++;
             pen = active;
             TrimFlightMarks();
@@ -401,6 +420,7 @@ namespace Echoes
             frame = new StarInkFrame { canvasId = ++nextCanvasId };
             pen = null;
             guideStroke = null;
+            guideLeadIn = null;
             shownGuideSamples = removedGuideSamples = 0;
             lastGuideStroke = -1;
             reconnecting = false;
