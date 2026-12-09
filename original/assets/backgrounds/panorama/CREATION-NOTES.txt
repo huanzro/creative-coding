@@ -1,0 +1,31 @@
+2026-10-27 / Continuous scrolling forest revision
+
+New project assets generated with built-in image_gen, using the original
+presence-forest-v1.png as reference for palette, atmosphere and painterly texture.
+All three are original AI-assisted wide 3:1 forest plates. Mid/near use real alpha.
+
+Generation briefs:
+1 distant-valley.png: a new ultra-wide panoramic distant forest plate: sleeping
+indigo forest opening onto a turquoise mist valley with tiny waterfalls and
+diagonal volumetric shafts, then deep cobalt forest. No foreground, character,
+text or UI. Side-on composition and a calm central flight lane. Original immense
+tree architecture, navy/teal/cyan palette, restrained luminous atmospheric depth.
+2 ancient-arches.png: original wide transparent parallax midground, three uneven
+groups of majestic dark teal tree trunks and natural root arches, mossy islands,
+wide open gaps, genuine alpha between trees; no sky or water backdrop. Matching
+painterly style, original shapes, sparse outside edges for repeated scrolling.
+3 flower-banks.png: wide transparent near foreground, mossy rocky banks, ferns
+and small amber bell flowers along bottom; sparse vines and branches above;
+center mostly transparent, laterally extending scene without framed side edges.
+
+Rendering: 1672 x 941 logical stage, three image layers at 15 / 36 / 69 scene
+pixels per timeline second. Alternating mirrored tiles make adjacent pixel edges
+match; this is a repeating panorama, not infinitely unique generated terrain.
+Moving soft shafts, drifting mist, river glints, motes, slow moths and warm flower
+pools are separate procedural effects. The figure's anchor is always 836,470.5.
+Show/hide hero supports using this as a background-only preview.
+
+chapter1.html now uses scrolling-forest.js. Prior authored 82-second version is
+preserved as chapter1-storyboard.html and still uses chapter1.js / forest.js.
+No audio, sensor input, collision or external libraries added. This is a local
+animation preview, not an exported movie. Actual exhibition display tests remain.

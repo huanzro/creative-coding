@@ -1,0 +1,59 @@
+Echoes of Light / Presence forest dynamic prototype
+2026-10-27
+
+Open index.html in a browser. All assets are local; no CDN or installation needed.
+Three raster layers: distant forest (opaque), tree arches (RGBA), foreground (RGBA).
+2026-10-27 update: added independently switchable procedural creatures in
+creatures.js. Slow falling leaves remain while asleep. Awakening gradually reveals
+ten luminous moths, seven distant birds behind the midground, four original
+seed-like spirits with trailing filaments, and 24 rising fireflies. All movement
+uses scene time, so pause/reset apply to creatures as well. Fading wake removes
+the inhabitants smoothly. No external creature artwork or new dependencies used.
+All layers have the same 1672 x 941 canvas. Reconstructed with built-in image_gen
+from presence-forest-v1.png; concealed regions are inpainted, not recovered originals.
+The generated PNGs have genuine alpha, confirmed programmatically.
+
+Five independently switchable rendering groups:
+1 distant forest; 2 tree arches; 3 foreground; 4 procedural fog and soft light;
+5 procedural dust, flower glow and temporary click pulses.
+
+Movement is gentle bounded camera drift and pointer parallax, not an endlessly
+scrolling tile. These images are NOT seamless. The three layers have 9% overscan
+to prevent their edges appearing during movement. No character, collision or
+sensor connection is implemented. Decorative tree arches are not collision shapes.
+
+Space pauses. H hides interface. F requests fullscreen. Reduced-motion users
+start paused. Pause freezes scene time and camera; UI remains operable.
+Portrait screens letterbox the original composition rather than cropping the route.
+setPresence(value) on window.forestScene accepts 0..1 for future game integration.
+
+AI use: built-in image_gen reconstructed three layers. Codex wrote the preview
+and procedural animation. Human review, game integration and physical display
+calibration remain required. The visual effects do not claim emotion recognition.
+
+Generation instructions retained in layer-prompts.txt.
+
+Natural motion refinement:
+Butterflies now follow three long continuous Catmull-Rom flight routes instead of
+small fixed ellipses. Each has staggered smooth appearance, a takeoff interpolation,
+muted translucent wings, changing orientation and an individual wingbeat.
+Four spirits follow continuous forest-crossing paths, with filaments sampled from
+past positions. Two are smaller and placed behind the tree arches for real occlusion.
+Wake response rate is 0.18/second (about 15 seconds to 93% awake); sleep is
+0.32/second. Individual smoothstep ranges stagger flowers/fireflies, butterflies,
+birds and spirits. No threshold draws an animal at full opacity.
+Checked all 14 paths over 180 seconds at 0.05-second steps for finite coordinates
+and no discontinuities; every animal travels over 110 scene pixels in 12 seconds.
+
+Pacing and lighting refinement: butterfly travel 50%, spirit travel 45%, bird
+travel 50% of previous route speed. Slower wingbeats and rising fireflies.
+Removed long-distance position interpolation during appearance, which could
+accelerate animals as wake increased. Emergence now has only 14-20 px of lift.
+Awakening strengthens the cyan clearing/upper-right illumination and gently warms
+left-bank flowers. All lighting follows the existing smooth wake value.
+
+Sleep/wake exposure refinement: final cool shadow veil is 57% opacity asleep and
+14% opacity fully awake, interpolated with smoothstep(wake). This dims baked-in
+raster illumination as well as effects. Awake shaft/glow contributions reduced
+from .21/.10/.085 to .15/.07/.065; preserves a darker awakened atmosphere while
+making the transition from sleep much clearer. No changes to movement timing.

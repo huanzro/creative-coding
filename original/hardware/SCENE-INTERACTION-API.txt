@@ -1,0 +1,65 @@
+Scene -> physical effects / 2026-10-31
+
+Interface implementation: ../scene-interactions.js
+Requires same world coordinates for hero and objects (NOT mixed viewport/world).
+Only supply currently active objects; include scene/chapter/tile index in IDs so
+repeating imagery does not accidentally reuse an already-consumed fruit ID.
+One ID fires at most once per session. reset() starts a new session. Fast relative
+movement is checked with a swept circle test, not just a single-frame overlap.
+Default global cooldown 900ms; a contact within cooldown is not consumed unless
+it remains in contact after cooldown. Space objects apart accordingly.
+
+Minimal integration in a SINGLE controller page (not inside the visual iframe):
+
+<script src="scene-interactions.js"></script>
+const interactions = new SceneInteractionCore.SceneInteractions({
+  emit(event) {
+    // Update visual object state / play particles here.
+    window.physicalFeedback.handleAction(event.action, 'scene');
+  }
+});
+
+// Each simulation frame, after updating positions:
+interactions.update(
+  {x: player.worldX, y: player.worldY, radius: 18},
+  [{id: 'forest:tile03:fruit07', kind: 'fruit',
+    x: fruit.worldX, y: fruit.worldY, radius: 26}],
+  performance.now()
+);
+
+// On reset, chapter switch, teleport or seek:
+interactions.reset();
+window.physicalFeedback.stop();
+// Prevent a teleport being interpreted as sweeping through all intervening fruit.
+
+Scene event:
+{type:'scene.interaction',objectId,kind,action,label,at,position:{x,y}}
+Kinds -> existing bounded output recipes:
+fruit -> gather (lamp brightens); windbell -> resonance (gentle fan + lamp);
+flower -> shield (lamp breathing); gate -> dash (short stronger fan).
+These reuse the tested physical-core.js EOL1 protocol and Arduino firmware.
+
+For the existing iframe lab, the preferred final architecture is one parent
+simulation/controller owning hero/object positions, input state and collision
+events. Its background and reflected-character windows only render shared state.
+Do not trust arbitrary postMessage action names as proof of a collected object;
+validate scene events against controller-owned objects and consumed IDs.
+
+Important migration:
+The current gesture lab still offers DIRECT gesture-output diagnostics. For
+actual scene-interaction mode, remove physicalFeedback.handleAction(action,source)
+from gesture-input.js pulse(); gestures must only request player actions. Only
+confirmed scene collision/interaction events above may call physical output.
+Do not enable both paths, or one gesture could also trigger an unrelated fan.
+This file defines the integration; existing chapter animations do not yet contain
+playable fruit objects or a shared movement/collision simulation.
+
+Safety and boundaries:
+Default preview, explicit device enable, bounded duration, stop and MCU 1800ms
+lease remain in force. Use low-voltage DC fan and LED driver circuits described
+in INTERFACE-DESIGN.txt. Current firmware has two outputs only; vibration, servo,
+mist, fragrance or additional lamps are concepts, not supported channels.
+Test classification/interaction separately from actual electrical loads.
+
+Verified: swept overlap across moving object, ID deduplication and reset via Node.
+No physical hardware or real participant interactions tested.

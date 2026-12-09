@@ -1,0 +1,23 @@
+Chapter 1 / Presence / full animation
+2026-10-27
+
+Open chapter1.html. This is an 82-second authored animation with local image
+layers and native Canvas rendering. It is not a visitor recording, video file,
+sensor-driven game, or an implemented collision course. No audio is included.
+
+00-08 Sleeping forest and chapter title
+08-18 An original light spirit gradually appears
+18-38 Upward impulses, a growing golden trail, flowers responding
+38-57 Slow passage and forest inhabitants gradually awakening
+57-70 The forest receives the spirit, with restrained light and companions
+70-82 Fade toward Recognition, next-chapter title, then hold the closing frame
+
+Pause/play, replay, fullscreen, and an accessible timeline scrubber are provided.
+Seeking works backwards as well as forwards: all effects derive from one clock,
+without accumulating particles or setTimeout callbacks. Loading does not consume
+chapter time. Reduced-motion users start paused. H hides controls; Space toggles
+playback outside inputs/buttons. The existing index.html remains the scene editor.
+
+AI record: existing image_gen reconstructed forest layers reused. Codex authored
+the deterministic chapter timeline, original procedural hero silhouette, trail,
+flower responses and transition. Human review and physical-display tests remain.

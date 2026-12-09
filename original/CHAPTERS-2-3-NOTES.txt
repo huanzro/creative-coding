@@ -1,0 +1,20 @@
+Chapters 2 and 3 / 2026-10-28
+Built-in image_gen generated two original 3:1 background plates:
+Recognition: blue-violet floating geometric architecture, portals and mist void.
+Expression: dark silver-blue star ocean, nebula veils and distant celestial arcs.
+Full generation instructions are retained in this chat's image tool calls.
+
+chapter-worlds.js adds procedural multi-depth geometry, connection points and blue
+traces for chapter 2; multi-depth star motion, expanding rings and responding star
+connections for chapter 3. Both share scrolling-forest.js, exact centered hero,
+gradual automatic awakening, pause, replay, timeline, speed, fullscreen, hero hide.
+Rings are an authored amplitude-pulse demonstration; no microphone access or real
+hand tracking is claimed. No audio is included. Backgrounds repeat via mirrored
+pairs, not indefinitely unique terrain.
+
+chapter2-offline.html and chapter3-offline.html embed all images, CSS and JS.
+No network, server or installation needed. Native file links allow opening them
+in a desktop browser. Browser automation disallowed file URLs, so visual runtime
+QA was not completed. Syntax and mocked render execution across 8 timeline
+positions (0..500 seconds), finite drawing values, controls and offline embedding
+were checked. Human visual review and display calibration remain required.

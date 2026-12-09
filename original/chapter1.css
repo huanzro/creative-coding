@@ -1,0 +1,9 @@
+.cinematic header,.cinematic #controls,.cinematic #show-controls{display:none!important}
+#chapter-card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;text-shadow:0 2px 25px #000;opacity:0}
+#chapter-kicker{font-size:10px;letter-spacing:6px;color:#b9cbc5}
+#chapter-title{font:300 clamp(34px,5vw,72px) Georgia,serif;letter-spacing:5px;margin:20px 0;color:#ecede0}
+#chapter-subtitle{font-size:12px;letter-spacing:5px;color:#bec9c1;margin:0}
+#chapter-caption{position:absolute;left:10%;right:10%;bottom:18%;text-align:center;font-size:12px;letter-spacing:4px;color:#cdd5c5;text-shadow:0 2px 15px #000;pointer-events:none;opacity:0}
+#film-controls{position:absolute;bottom:18px;left:4%;right:4%;display:flex;align-items:center;gap:12px;padding:12px 16px;background:#061119bb;border:1px solid #8fa3a322;border-radius:8px;backdrop-filter:blur(12px);font-size:11px;color:#a7bdbb;transition:opacity .5s}
+#film-seek{flex:1;min-width:45px;accent-color:#c2b17f}#film-time{white-space:nowrap;font-variant-numeric:tabular-nums;font-size:10px}#film-phase{min-width:55px;letter-spacing:2px}#film-controls a{color:#9cb3b5;text-decoration:none;font-size:10px;white-space:nowrap}body.film-clean #film-controls{opacity:0;pointer-events:none}body.film-clean #film-controls:focus-within{opacity:1;pointer-events:auto}#film-controls:focus-within{opacity:1}
+@media(max-width:700px){#film-controls{left:10px;right:10px;gap:7px;padding:10px}#film-phase,#film-controls a,#film-fullscreen{display:none}#film-time{font-size:9px}#chapter-caption{font-size:10px;letter-spacing:2px;bottom:20%}}

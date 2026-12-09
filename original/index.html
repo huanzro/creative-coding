@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Echoes of Light · 森林动态场景</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <canvas id="forest" aria-label="分层森林动态场景，移动指针可观察视差，点击唤醒花朵、蝶群、林鸟与精灵"></canvas>
+  <div id="status" role="status">正在进入森林…</div>
+  <header><span>ECHOES OF LIGHT</span><h1>Presence <em>存在</em></h1><p>微光从一次靠近开始</p></header>
+  <button id="show-controls" aria-expanded="true" aria-controls="controls">隐藏面板</button>
+  <section id="controls" aria-label="场景调节">
+    <div class="intro">森林 · 动态研究 <small>01 / PRESENCE</small></div>
+    <p>移动指针观察景深，点击画面唤醒蝶群、林鸟与微光精灵。<a style="color:#d3c18d" href="chapter1.html">播放 Chapter 1 完整动画 →</a></p>
+    <div class="buttons"><button id="pause">暂停</button><button id="awaken">唤醒森林</button><button id="reset">重置</button><button id="fullscreen">全屏</button></div>
+    <label>运动幅度 <input id="motion" type="range" min="0" max="2" step="0.05" value="1"></label>
+    <label>雾气浓度 <input id="fog" type="range" min="0" max="1" step="0.05" value="0.45"></label>
+    <fieldset><legend>独立图层</legend>
+      <label><input type="checkbox" data-layer="far" checked> 远景森林</label>
+      <label><input type="checkbox" data-layer="mid" checked> 中景树拱</label>
+      <label><input type="checkbox" data-layer="front" checked> 前景枝叶与岩岸</label>
+      <label><input type="checkbox" data-layer="atmosphere" checked> 漂雾与柔光</label>
+      <label><input type="checkbox" data-layer="life" checked> 光尘与花朵微光</label>
+      <label><input type="checkbox" data-layer="creatures" checked> 蝶群、林鸟与精灵</label>
+    </fieldset>
+    <footer>空格 暂停 · H 隐藏面板 · F 全屏<br>本地视觉原型 · 尚未接入游戏与传感器</footer>
+  </section>
+</main>
+<script src="creatures.js"></script>
+<script src="forest.js"></script>
+</body></html>

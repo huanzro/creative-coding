@@ -1,0 +1,10 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const nodes={};const node=()=>({textContent:'',value:0,checked:false,disabled:false});let interval,hiddenCallback;
+const env={globalThis:null,document:{querySelector:s=>nodes[s]||(nodes[s]=node()),hidden:false,addEventListener:(name,cb)=>hiddenCallback=cb},performance:{now:()=>1000},TextEncoder,TextDecoder,navigator:{},isSecureContext:true,setInterval:cb=>interval=cb,addEventListener(){},setTimeout};env.globalThis=env;env.window=env;
+vm.createContext(env);vm.runInContext(fs.readFileSync(require.resolve('../physical-core.js'),'utf8'),env);vm.runInContext(fs.readFileSync(require.resolve('../physical-bridge.js'),'utf8'),env);
+assert.equal(nodes['#fan-preview'].value,0);
+env.physicalFeedback.handleAction('dash','demo');interval();assert(nodes['#output-label'].textContent.includes('模拟'));
+nodes['#device-enable'].checked=true;nodes['#device-enable'].onchange({target:nodes['#device-enable']});assert.equal(nodes['#device-enable'].checked,false,'cannot enable without handshake');
+nodes['#device-stop'].onclick();assert.equal(nodes['#fan-preview'].value,0);assert.equal(nodes['#light-preview'].value,0);
+env.physicalFeedback.handleAction('gather','camera');hiddenCallback();assert.equal(nodes['#device-enable'].checked,false);assert.equal(nodes['#light-preview'].value,0);
+console.log('PASS: no-device preview, handshake requirement, emergency stop and page-hide disarm.');

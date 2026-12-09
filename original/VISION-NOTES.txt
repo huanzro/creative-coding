@@ -1,0 +1,48 @@
+Vision resonance prototype / 2026-10-28
+
+Four-action update: stable fist remains universal rearm. Open palm -> resonance;
+thumb/index pinch with middle finger extended -> gather; index/middle extended
+and ring/little folded -> dash; index only -> shield. Pinch dwell 550 ms; others
+450 ms. Cooldown and hand-loss disarming apply to all actions, not only open palm.
+Pinch distance is normalized by wrist-to-middle-MCP palm length. Thresholds are
+initial settings, not validated user measurements. Fingers facing camera needed.
+Simulation buttons are separate from recognition count. New synthetic tests
+verify all four action gates. Real multi-gesture webcam testing remains undone.
+Gather and shield currently produce visual effects, not inventory/damage rules.
+Dash temporarily accelerates the scrolling background while hero stays centered.
+
+Recommended entry: gesture-lab-standalone.html. This embeds the second chapter,
+gesture rules and camera UI. It does NOT embed the machine-learning runtime or
+model: first startup needs access to jsdelivr.net and storage.googleapis.com.
+Use Chrome/Edge. If file-camera access is unavailable, serve gesture-lab.html
+from localhost or HTTPS. Do not describe this as a fully offline detector.
+
+Camera starts only after clicking. No audio permission is requested. Frames are
+processed locally, with no recording/upload implemented. Stop, page hide and
+camera track loss release the stream. A generation token cancels stale startup.
+Model: MediaPipe tasks-vision 0.10.14, hand_landmarker float16/1, CPU backend,
+one hand, video mode. Inference is throttled to roughly 14 Hz on the main thread;
+actual throughput and animation impact must be tested on the exhibition computer.
+Official API reference:
+https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker/web_js
+
+Four finger PIP angles classify open/folded; thumb is not separately required.
+Palm should face the camera. This rule is provisional, not calibrated user data.
+Stable fist for 300 ms arms. Stable open for 450 ms fires once. Holding open does
+not repeat. Cooldown 1600 ms. Hand loss disarms; unknown hand pose resets dwell.
+UI shows mirrored camera + skeleton, raw gesture, stability, armed flag and count.
+Simulation button does not count as a recognition. Reset count also disarms.
+
+Integration: parent lab sends a resonance message to its own scene iframe.
+Scene accepts events only from its actual embedding parent, then renders a blue
+expanding ring from the fixed central character. No sensor, string or pitch input.
+
+Verification: node tests/gesture-core.test.cjs; JS syntax checks; standalone
+embedding checks. Actual webcam inference and recognition quality have NOT been
+verified. No camera permission was requested by the agent. Test held palms,
+short movements, hand loss, re-entry and different people under real lighting.
+Do not report simulated events or synthetic landmarks as successful camera tests.
+
+AI use: Codex wrote UI, geometry rules, event gate, test cases and integration;
+pretrained MediaPipe model is used without custom training. Existing AI-assisted
+chapter artwork retained. Student calibration and real testing remain required.
